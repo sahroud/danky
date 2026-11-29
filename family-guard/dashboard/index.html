@@ -42,8 +42,8 @@ hr{border:0;border-top:1px solid #e6edf2;margin:20px 0}
 <main>
 <section class="card">
 <div class="notice">این پنل فقط موقعیت دستگاه‌هایی را نشان می‌دهد که با کد یک‌بارمصرف به خانواده پیوسته‌اند و صاحب دستگاه آگاهانه اشتراک‌گذاری را پذیرفته است. موقعیت قدیمی، موقعیت زنده محسوب نمی‌شود.</div>
-<label for="api">نشانی API سرور</label><input id="api" value="https://REPLACE-WITH-YOUR-WORKER.workers.dev" dir="ltr">
-<p class="muted">پس از راه‌اندازی سرور، نشانی Worker را اینجا وارد کنید.</p>
+<label for="api">نشانی API سرور</label><input id="api" value="https://sahroud-family-guard-api-test.sahroud.workers.dev" dir="ltr">
+<p class="muted">این نسخهٔ آزمایشی فقط به سرور و پایگاه دادهٔ تست متصل است؛ اطلاعات پنل اصلی دست‌نخورده می‌ماند.</p>
 </section>
 <section class="card" id="createCard">
 <h2>ایجاد خانواده</h2>
@@ -98,8 +98,8 @@ hr{border:0;border-top:1px solid #e6edf2;margin:20px 0}
 const $ = id => document.getElementById(id);
 let parentToken = "";
 let familyId = "";
-const STORAGE_KEY = "sahroud_family_guard_parent_session_v1";
-const API_KEY = "sahroud_family_guard_api_v1";
+const STORAGE_KEY = "sahroud_family_guard_parent_session_preview_test_v1";
+const API_KEY = "sahroud_family_guard_api_preview_test_v1";
 const api = () => $("api").value.trim().replace(/\/$/,"");
 function saveSession() {
   try {
@@ -111,7 +111,7 @@ function saveSession() {
     }
   } catch(e) { say("ذخیره در مرورگر ممکن نشد؛ تنظیمات حریم خصوصی مرورگر را بررسی کنید."); }
 }
-$("api").value = localStorage.getItem(API_KEY) || "https://sahroud-family-guard-api-2.sahroud.workers.dev";
+$("api").value = localStorage.getItem(API_KEY) || "https://sahroud-family-guard-api-test.sahroud.workers.dev";
 $("api").addEventListener("change", () => { try { localStorage.setItem(API_KEY, api()); } catch(e) {} });
 try {
   const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
