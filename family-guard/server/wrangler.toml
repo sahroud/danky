@@ -1,12 +1,11 @@
-name = "sahroud-family-guard-api"
+name = "sahroud-family-guard-api-test"
 main = "src/index.js"
 compatibility_date = "2026-11-21"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "sahroud-family-guard"
-database_id = "c66275c9-b0a7-4925-8434-4f1c409ca132"
+database_name = "sahroud-family-guard-test"
+database_id = "a852c7f0-4b3c-46ce-89e7-30d9b1bc1389"
 
 [vars]
-# Set this to the exact origin of the parent dashboard after it is deployed.
-ALLOWED_ORIGIN = "https://REPLACE-WITH-YOUR-DASHBOARD-DOMAIN"
+ALLOWED_ORIGIN = "https://feat-family-guard-completion.sahroud-family-guard.pages.dev"
