@@ -305,6 +305,27 @@ export async function handle(request, env) {
       await env.DB.prepare("UPDATE devices SET sharing_enabled = 0 WHERE id = ?").bind(device.id).run();
       response = json({ sharing_enabled: false, stopped_at: now() });
     }
+  } else if (url.pathname.startsWith("/v1/family/devices/") && url.pathname.endsWith("/delete") && request.method === "POST") {
+    // Irreversible unlink: only the active owner may remove a device from this family.
+    // Delete location history first, then the device record (which invalidates its token).
+    const family = await parentAuth(request, env);
+    if (!family) response = json({ error: "unauthorized" }, 401);
+    else if (!ownerOnly(family)) response = json({ error: "owner_required" }, 403);
+    else {
+      const deviceId = url.pathname.split("/")[4];
+      const device = await env.DB.prepare(
+        "SELECT id FROM devices WHERE id = ? AND family_id = ?"
+      ).bind(deviceId, family.id).first();
+      if (!device) response = json({ error: "device_not_found" }, 404);
+      else {
+        await env.DB.batch([
+          env.DB.prepare("DELETE FROM locations WHERE device_id = ?").bind(deviceId),
+          env.DB.prepare("DELETE FROM devices WHERE id = ? AND family_id = ?").bind(deviceId, family.id)
+        ]);
+        response = json({ deleted: true, disconnected: true, device_id: deviceId,
+          message: "دستگاه از خانواده جدا شد و تمام سوابق موقعیت مرتبط با آن حذف شد." });
+      }
+    }
   } else if (url.pathname.startsWith("/v1/family/devices/") && url.pathname.endsWith("/revoke") && request.method === "POST") {
     const family = await parentAuth(request, env);
     if (!family) response = json({ error: "unauthorized" }, 401);
