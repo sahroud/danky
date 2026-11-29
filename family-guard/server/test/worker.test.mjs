@@ -133,6 +133,19 @@ class FakeD1 {
           if (device) device.last_seen_at = last_seen_at;
           return { meta: { changes: device ? 1 : 0 } };
         }
+        if (sql.includes("DELETE FROM locations WHERE device_id = ?")) {
+          const before = db.locations.length;
+          db.locations = db.locations.filter(x => x.device_id !== args[0]);
+          return { meta: { changes: before - db.locations.length } };
+        }
+        if (sql.includes("DELETE FROM devices WHERE id = ? AND family_id = ?")) {
+          const device = db.devices.get(args[0]);
+          if (device && device.family_id === args[1]) {
+            db.devices.delete(args[0]);
+            return { meta: { changes: 1 } };
+          }
+          return { meta: { changes: 0 } };
+        }
         if (sql.includes("UPDATE devices SET sharing_enabled = 0")) {
           const [id,family_id] = args;
           const device = db.devices.get(id);
@@ -243,6 +256,36 @@ test("family owner can invite, pair with consent, receive location, inspect hist
     body:{latitude:35.6,longitude:54.3}
   }), env);
   assert.equal(blockedUpload.status, 403);
+});
+
+test("family owner can permanently unlink a device and delete only its location history", async () => {
+  const DB = new FakeD1();
+  const env = { DB };
+  const created = await (await handle(request("/v1/families", {
+    method:"POST", body:{parent_label:"Owner"}
+  }), env)).json();
+  const invite = await (await handle(request("/v1/invites", {
+    method:"POST", body:{}, token:created.parent_token
+  }), env)).json();
+  const paired = await (await handle(request("/v1/devices/pair", {
+    method:"POST", body:{invite_code:invite.invite_code,device_label:"Phone",consent:true}
+  }), env)).json();
+  DB.locations.push(
+    {device_id:paired.device_id,latitude:35.5,longitude:54.2,accuracy_m:8,recorded_at:"2026-01-01T00:00:00Z",received_at:"2026-01-01T00:00:01Z"},
+    {device_id:"another-device",latitude:36,longitude:55,accuracy_m:9,recorded_at:"2026-01-01T00:00:00Z",received_at:"2026-01-01T00:00:01Z"}
+  );
+  const removed = await handle(request("/v1/family/devices/"+paired.device_id+"/delete", {
+    method:"POST", body:{}, token:created.parent_token
+  }), env);
+  assert.equal(removed.status,200);
+  assert.equal((await removed.json()).deleted,true);
+  assert.equal(DB.devices.has(paired.device_id),false);
+  assert.equal(DB.locations.some(x=>x.device_id===paired.device_id),false);
+  assert.equal(DB.locations.length,1);
+  const blockedUpload = await handle(request("/v1/location", {
+    method:"POST", token:paired.device_token, body:{latitude:35.6,longitude:54.3}
+  }), env);
+  assert.equal(blockedUpload.status,401);
 });
 
 test("location endpoint rejects unauthenticated uploads", async () => {
