@@ -312,6 +312,23 @@ function renderDevices(devices) {
       finally{historyButton.disabled=false;}
     };
     item.append(historyButton);
+    const removeDevice=document.createElement("button");
+    removeDevice.className="danger";
+    removeDevice.textContent="قطع اتصال و حذف کامل اطلاعات";
+    removeDevice.onclick=async()=>{
+      if(!confirm("هشدار: این کار دستگاه را از خانواده جدا می‌کند و تمام تاریخچه و موقعیت‌های ذخیره‌شده همین دستگاه را برای همیشه حذف می‌کند. حساب کاربری خود دستگاه حذف نمی‌شود. ادامه می‌دهید؟")) return;
+      if(!confirm("تأیید نهایی: حذف اطلاعات مکانی این عضو برگشت‌پذیر نیست. آیا مطمئن هستید؟")) return;
+      removeDevice.disabled=true;
+      try{
+        await call("/v1/family/devices/"+encodeURIComponent(device.id)+"/delete",{method:"POST",body:"{}"});
+        await refreshDevices();
+        say("اتصال دستگاه قطع شد و اطلاعات مکانی مرتبط با آن حذف شد.");
+      }catch(e){
+        say("حذف انجام نشد: "+e.message);
+        removeDevice.disabled=false;
+      }
+    };
+    item.append(removeDevice);
     if(device.sharing_enabled){
       const stop=document.createElement("button");stop.className="danger";stop.textContent="لغو دسترسی این دستگاه";
       stop.onclick=async()=>{if(!confirm("اشتراک‌گذاری موقعیت این دستگاه متوقف شود؟"))return;try{await call("/v1/family/devices/"+encodeURIComponent(device.id)+"/revoke",{method:"POST",body:"{}"});await refreshDevices();say("دسترسی دستگاه لغو شد.");}catch(e){say("خطا: "+e.message);}};
