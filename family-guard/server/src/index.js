@@ -78,6 +78,7 @@ async function handle(request, env) {
   }
 
   const rateScopes = {
+    "/v1/families": ["family-create", 5],
     "/v1/parents/invite": ["parent-invite-create", 5],
     "/v1/parents/accept": ["parent-invite-accept", 10],
     "/v1/invites": ["device-invite-create", 5],
