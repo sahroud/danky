@@ -39,16 +39,62 @@ jobs:
           migration = Path("family-guard/server/migrations/0003_rate_limits.sql")
           db = sqlite3.connect(":memory:")
           db.executescript(migration.read_text(encoding="utf-8"))
-
-          columns = {
-              row[1] for row in db.execute("PRAGMA table_info(request_limits)")
-          }
+          columns = {row[1] for row in db.execute("PRAGMA table_info(request_limits)")}
           expected = {"key_hash", "window_start", "attempts", "expires_at"}
           assert expected.issubset(columns), f"Missing columns: {expected - columns}"
-
-          indexes = {
-              row[1] for row in db.execute("PRAGMA index_list(request_limits)")
-          }
+          indexes = {row[1] for row in db.execute("PRAGMA index_list(request_limits)")}
           assert "idx_request_limits_expiry" in indexes, "Expiry index missing"
           print("Migration 0003: SQL valid; table and expiry index present.")
+          PY
+
+      - name: Apply schema and migrations to local D1 only
+        run: |
+          npx --yes wrangler@4 d1 execute sahroud-family-guard --local --file=family-guard/server/schema.sql --config=family-guard/server/wrangler.toml
+          npx --yes wrangler@4 d1 execute sahroud-family-guard --local --file=family-guard/server/migrations/0002_multi_parent.sql --config=family-guard/server/wrangler.toml
+          npx --yes wrangler@4 d1 execute sahroud-family-guard --local --file=family-guard/server/migrations/0003_rate_limits.sql --config=family-guard/server/wrangler.toml
+
+      - name: Start local Worker
+        run: |
+          npx --yes wrangler@4 dev --local --ip 127.0.0.1 --port 8787 --config=family-guard/server/wrangler.toml > /tmp/family-guard-worker.log 2>&1 &
+          echo $! > /tmp/family-guard-worker.pid
+          for attempt in $(seq 1 40); do
+            if curl --silent --fail http://127.0.0.1:8787/health > /tmp/family-guard-health.json; then
+              break
+            fi
+            sleep 2
+          done
+          cat /tmp/family-guard-worker.log
+          test -s /tmp/family-guard-health.json
+          python3 -c 'import json; d=json.load(open("/tmp/family-guard-health.json")); assert d.get("status") == "ok", d'
+
+      - name: Verify API rate limiting and CORS on local Worker
+        run: |
+          for attempt in 1 2 3 4 5; do
+            code=$(curl --silent --output /tmp/fg-response.json --write-out "%{http_code}" \
+              -H "Content-Type: application/json" \
+              -H "Origin: https://test.example" \
+              -H "CF-Connecting-IP: 192.0.2.10" \
+              -X POST http://127.0.0.1:8787/v1/families -d '{}')
+            test "$code" = "400"
+          done
+          code=$(curl --silent --output /tmp/fg-response.json --write-out "%{http_code}" \
+            -H "Content-Type: application/json" \
+            -H "Origin: https://test.example" \
+            -H "CF-Connecting-IP: 192.0.2.10" \
+            -X POST http://127.0.0.1:8787/v1/families -d '{}')
+          test "$code" = "429"
+          python3 - <<'PY'
+          import json
+          from urllib.request import Request, urlopen
+          req = Request("http://127.0.0.1:8787/v1/families", data=b"{}", method="POST",
+                        headers={"Content-Type":"application/json","Origin":"https://test.example",
+                                 "CF-Connecting-IP":"192.0.2.11"})
+          try:
+              urlopen(req)
+              raise AssertionError("Expected HTTP 400 for a fresh IP")
+          except Exception as exc:
+              if getattr(exc, "code", None) != 400:
+                  raise
+              assert exc.headers.get("Access-Control-Allow-Origin") == "https://test.example"
+          print("Local Worker health, D1-backed rate limit (5 allowed, 6th blocked), and CORS verified.")
           PY
