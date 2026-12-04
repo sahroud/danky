@@ -98,3 +98,66 @@ jobs:
               assert exc.headers.get("Access-Control-Allow-Origin") == "https://test.example"
           print("Local Worker health, D1-backed rate limit (5 allowed, 6th blocked), and CORS verified.")
           PY
+
+      - name: Exercise consent, location timestamps, latest-location ordering, and stop-sharing
+        run: |
+          python3 - <<'PY'
+          import json
+          from datetime import datetime, timedelta, timezone
+          from urllib.error import HTTPError
+          from urllib.request import Request, urlopen
+
+          BASE = "http://127.0.0.1:8787"
+
+          def call(method, path, payload=None, token=None, ip="192.0.2.20", expected=200):
+              headers = {"Origin": "https://test.example", "CF-Connecting-IP": ip}
+              data = None
+              if payload is not None:
+                  headers["Content-Type"] = "application/json"
+                  data = json.dumps(payload).encode()
+              if token:
+                  headers["Authorization"] = "Bearer " + token
+              req = Request(BASE + path, data=data, headers=headers, method=method)
+              try:
+                  with urlopen(req) as response:
+                      status, raw, response_headers = response.status, response.read(), response.headers
+              except HTTPError as exc:
+                  status, raw, response_headers = exc.code, exc.read(), exc.headers
+              assert status == expected, (method, path, status, raw.decode())
+              if path != "/health":
+                  assert response_headers.get("Access-Control-Allow-Origin") == "https://test.example", path
+              return json.loads(raw) if raw else {}
+
+          family = call("POST", "/v1/families", {"parent_label":"CI Parent"}, ip="192.0.2.21", expected=201)
+          parent_token = family["parent_token"]
+          invite = call("POST", "/v1/invites", {}, token=parent_token, ip="192.0.2.22", expected=201)
+          paired = call("POST", "/v1/devices/pair",
+                        {"invite_code":invite["invite_code"],"device_label":"CI Child","consent":True},
+                        ip="192.0.2.23", expected=201)
+          device_token = paired["device_token"]
+
+          def utc(delta):
+              return (datetime.now(timezone.utc) + delta).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+          first_time = utc(timedelta(seconds=-1))
+          older_time = utc(timedelta(days=-1))
+          call("POST", "/v1/location", {"latitude":35.5,"longitude":52.0,"recorded_at":first_time},
+               token=device_token, expected=200)
+          call("POST", "/v1/location", {"latitude":35.6,"longitude":52.1,"recorded_at":older_time},
+               token=device_token, expected=200)
+          latest = call("GET", "/v1/family/devices", token=parent_token)
+          assert len(latest["devices"]) == 1, latest
+          assert latest["devices"][0]["latitude"] == 35.6, latest
+          assert latest["devices"][0]["location_recorded_at"] == older_time, latest
+
+          future = utc(timedelta(minutes=6))
+          rejected = call("POST", "/v1/location",
+                          {"latitude":35.7,"longitude":52.2,"recorded_at":future},
+                          token=device_token, expected=400)
+          assert rejected.get("error") == "recorded_at_too_far_in_future", rejected
+          call("POST", "/v1/devices/sharing/stop", {}, token=device_token, expected=200)
+          stopped = call("POST", "/v1/location", {"latitude":35.8,"longitude":52.3},
+                         token=device_token, expected=403)
+          assert stopped.get("error") == "sharing_disabled", stopped
+          print("Consent pairing, authenticated location, received-time ordering, future-time rejection, CORS, and sharing stop verified.")
+          PY
