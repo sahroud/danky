@@ -222,11 +222,26 @@ async function verifyFirebaseIdToken(token, env) {
 async function resolveCentralIdentity(env, identity) {
   if (!env?.CORE_DB) throw Object.assign(new Error("core_database_not_configured"), { status: 503 });
 
-  const existing = await env.CORE_DB.prepare(
-    "SELECT ai.principal_id, am.account_id FROM account_identities ai JOIN account_memberships am ON am.principal_id = ai.principal_id AND am.status = 'active' WHERE ai.provider = 'firebase' AND ai.provider_subject = ? ORDER BY am.created_at LIMIT 1"
+  // First distinguish an existing but disabled principal from a genuinely new identity.
+  // Never silently provision a replacement principal for a suspended/closed identity.
+  const linked = await env.CORE_DB.prepare(
+    "SELECT ai.principal_id, p.status AS principal_status FROM account_identities ai JOIN principals p ON p.id = ai.principal_id WHERE ai.provider = 'firebase' AND ai.provider_subject = ? LIMIT 1"
   ).bind(identity.subject).first();
 
-  if (existing) return { principalId: existing.principal_id, accountId: existing.account_id };
+  if (linked) {
+    if (linked.principal_status !== "active") {
+      throw Object.assign(new Error("principal_not_active"), { status: 403 });
+    }
+
+    const membership = await env.CORE_DB.prepare(
+      "SELECT am.account_id FROM account_memberships am JOIN accounts a ON a.id = am.account_id WHERE am.principal_id = ? AND am.status = 'active' AND a.status = 'active' ORDER BY am.created_at, am.account_id LIMIT 1"
+    ).bind(linked.principal_id).first();
+
+    if (!membership) {
+      throw Object.assign(new Error("active_account_membership_required"), { status: 403 });
+    }
+    return { principalId: linked.principal_id, accountId: membership.account_id };
+  }
 
   const principalId = crypto.randomUUID();
   const accountId = crypto.randomUUID();
@@ -249,7 +264,7 @@ async function resolveCentralIdentity(env, identity) {
   ]);
 
   const resolved = await env.CORE_DB.prepare(
-    "SELECT ai.principal_id, am.account_id FROM account_identities ai JOIN account_memberships am ON am.principal_id = ai.principal_id AND am.status = 'active' WHERE ai.provider = 'firebase' AND ai.provider_subject = ? ORDER BY am.created_at LIMIT 1"
+    "SELECT ai.principal_id, am.account_id FROM account_identities ai JOIN principals p ON p.id = ai.principal_id AND p.status = 'active' JOIN account_memberships am ON am.principal_id = ai.principal_id AND am.status = 'active' JOIN accounts a ON a.id = am.account_id AND a.status = 'active' WHERE ai.provider = 'firebase' AND ai.provider_subject = ? ORDER BY am.created_at, am.account_id LIMIT 1"
   ).bind(identity.subject).first();
 
   if (!resolved) throw Object.assign(new Error("account_provisioning_failed"), { status: 503 });
