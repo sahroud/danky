@@ -351,7 +351,9 @@ export default {
         : status === 503 && error?.message === "auth_not_configured"
           ? "auth_not_configured"
           : "internal_server_error";
-      return json({ error: code }, status);
+      // Preserve the exact allowed-origin CORS headers on auth and unexpected errors.
+      // Otherwise browsers hide the API's real 401/403/503 response as "Failed to fetch".
+      return withHeaders(json({ error: code }, status), corsHeaders(request, env));
     });
   }
 };
