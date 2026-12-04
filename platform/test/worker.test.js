@@ -187,3 +187,30 @@ test("CORS advertises POST for Firebase authentication", async () => {
   assert.equal(response.headers.get("access-control-allow-methods"), "GET, POST, OPTIONS");
   assert.equal(response.headers.get("access-control-allow-headers"), "Content-Type, Authorization");
 });
+
+test("authentication errors preserve CORS headers for an allowed browser origin", async () => {
+  const response = await worker.fetch(request("/v1/auth/session", {
+    method: "POST",
+    headers: { Origin: "https://app.sahroud.example" }
+  }), {
+    FIREBASE_PROJECT_ID: "sahroud-central-test",
+    CORS_ALLOWED_ORIGINS: "https://app.sahroud.example"
+  });
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).error, "authentication_required");
+  assert.equal(response.headers.get("access-control-allow-origin"), "https://app.sahroud.example");
+  assert.equal(response.headers.get("vary"), "Origin");
+});
+
+test("unexpected API errors preserve CORS headers without exposing internals", async () => {
+  const response = await worker.fetch(request("/v1/auth/session", {
+    method: "POST",
+    headers: { Origin: "https://app.sahroud.example", Authorization: "Bearer malformed" }
+  }), {
+    FIREBASE_PROJECT_ID: "sahroud-central-test",
+    CORS_ALLOWED_ORIGINS: "https://app.sahroud.example"
+  });
+  assert.equal(response.status, 401);
+  assert.equal(response.headers.get("access-control-allow-origin"), "https://app.sahroud.example");
+  assert.equal((await response.json()).error, "invalid_identity_token");
+});
