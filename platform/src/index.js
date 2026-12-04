@@ -284,6 +284,24 @@ async function authenticate(request, env) {
   });
 }
 
+
+async function listMyAccounts(request, env) {
+  const token = bearerToken(request);
+  const identity = await verifyFirebaseIdToken(token, env);
+  const central = await resolveCentralIdentity(env, identity);
+  const result = await env.CORE_DB.prepare(
+    "SELECT a.id AS account_id, a.account_type, a.display_name, am.role, am.created_at FROM account_memberships am JOIN accounts a ON a.id = am.account_id WHERE am.principal_id = ? AND am.status = 'active' AND a.status = 'active' ORDER BY am.created_at, am.account_id"
+  ).bind(central.principalId).all();
+
+  const accounts = (result?.results || []).map(row => ({
+    id: row.account_id,
+    type: row.account_type,
+    name: row.display_name,
+    role: row.role
+  }));
+  return json({ accounts, count: accounts.length, api_version: API_VERSION });
+}
+
 async function currentUser(request, env) {
   const token = bearerToken(request);
   const identity = await verifyFirebaseIdToken(token, env);
@@ -343,6 +361,8 @@ async function handle(request, env = {}) {
     response = await getProduct(env, productKey);
   } else if (request.method === "POST" && url.pathname === "/v1/auth/session") {
     response = await authenticate(request, env);
+  } else if (request.method === "GET" && url.pathname === "/v1/me/accounts") {
+    response = await listMyAccounts(request, env);
   } else if (request.method === "GET" && url.pathname === "/v1/me") {
     response = await currentUser(request, env);
   } else if (url.pathname === "/v1/auth/session") {
@@ -374,4 +394,4 @@ export default {
   }
 };
 
-export { handle, API_VERSION, databaseHealth, verifyFirebaseIdToken, resolveCentralIdentity };
+export { handle, API_VERSION, databaseHealth, verifyFirebaseIdToken, resolveCentralIdentity, listMyAccounts };
