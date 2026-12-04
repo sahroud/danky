@@ -16,6 +16,27 @@ const hash = async value => {
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
 };
+
+async function rateLimit(request, env, scope, maximum = 10, windowMs = 10 * 60 * 1000) {
+  const source = request.headers.get("CF-Connecting-IP") || "unknown";
+  const windowStart = Math.floor(Date.now() / windowMs) * windowMs;
+  const keyHash = await hash(`family-guard:${scope}:${source}`);
+  const row = await env.DB.prepare(
+    `INSERT INTO request_limits (key_hash, window_start, attempts, expires_at)
+     VALUES (?, ?, 1, ?)
+     ON CONFLICT(key_hash) DO UPDATE SET
+       attempts = CASE WHEN request_limits.window_start < ? THEN 1 ELSE request_limits.attempts + 1 END,
+       window_start = CASE WHEN request_limits.window_start < ? THEN ? ELSE request_limits.window_start END,
+       expires_at = ?
+     RETURNING attempts`
+  ).bind(keyHash, windowStart, windowStart + 2 * windowMs,
+         windowStart, windowStart, windowStart, windowStart + 2 * windowMs).first();
+  await env.DB.prepare("DELETE FROM request_limits WHERE expires_at < ?").bind(Date.now()).run();
+  const attempts = Number(row?.attempts || 0);
+  if (attempts <= maximum) return null;
+  const retryAfter = Math.max(1, Math.ceil((windowStart + windowMs - Date.now()) / 1000));
+  return json({ error: "rate_limited", retry_after_seconds: retryAfter }, 429);
+}
 const body = async request => {
   try { return await request.json(); } catch { return null; }
 };
@@ -54,6 +75,23 @@ async function handle(request, env) {
   const url = new URL(request.url);
   if (request.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: corsHeaders(request, env) });
+  }
+
+  const rateScopes = {
+    "/v1/families": ["family-create", 5],
+    "/v1/parents/invite": ["parent-invite-create", 5],
+    "/v1/parents/accept": ["parent-invite-accept", 10],
+    "/v1/invites": ["device-invite-create", 5],
+    "/v1/devices/pair": ["device-invite-pair", 10]
+  };
+  if (request.method === "POST" && rateScopes[url.pathname]) {
+    const [scope, maximum] = rateScopes[url.pathname];
+    const limited = await rateLimit(request, env, scope, maximum);
+    if (limited) {
+      const headers = new Headers(limited.headers);
+      for (const [key, value] of Object.entries(corsHeaders(request, env))) headers.set(key, value);
+      return new Response(limited.body, { status: limited.status, headers });
+    }
   }
 
   let response;
@@ -210,15 +248,23 @@ async function handle(request, env) {
              (accuracy !== null && (!Number.isFinite(accuracy) || accuracy < 0))) {
       response = json({ error: "invalid_coordinates_or_accuracy" }, 400);
     } else {
-      const recordedAt = input?.recorded_at && !Number.isNaN(Date.parse(input.recorded_at))
-        ? new Date(input.recorded_at).toISOString() : now();
-      await env.DB.batch([
-        env.DB.prepare(
-          "INSERT INTO locations (device_id, latitude, longitude, accuracy_m, recorded_at, received_at) VALUES (?, ?, ?, ?, ?, ?)"
-        ).bind(device.id, lat, lon, accuracy, recordedAt, now()),
-        env.DB.prepare("UPDATE devices SET last_seen_at = ? WHERE id = ?").bind(now(), device.id)
-      ]);
-      response = json({ accepted: true, recorded_at: recordedAt });
+      const receivedAt = now();
+      const suppliedTime = input?.recorded_at == null ? receivedAt : input.recorded_at;
+      const parsedTime = Date.parse(suppliedTime);
+      if (!Number.isFinite(parsedTime)) {
+        response = json({ error: "invalid_recorded_at" }, 400);
+      } else if (parsedTime > Date.now() + 5 * 60 * 1000) {
+        response = json({ error: "recorded_at_too_far_in_future" }, 400);
+      } else {
+        const recordedAt = new Date(parsedTime).toISOString();
+        await env.DB.batch([
+          env.DB.prepare(
+            "INSERT INTO locations (device_id, latitude, longitude, accuracy_m, recorded_at, received_at) VALUES (?, ?, ?, ?, ?, ?)"
+          ).bind(device.id, lat, lon, accuracy, recordedAt, receivedAt),
+          env.DB.prepare("UPDATE devices SET last_seen_at = ? WHERE id = ?").bind(receivedAt, device.id)
+        ]);
+        response = json({ accepted: true, recorded_at: recordedAt, received_at: receivedAt });
+      }
     }
   } else if (url.pathname === "/v1/family/devices" && request.method === "GET") {
     const family = await parentAuth(request, env);
@@ -227,11 +273,11 @@ async function handle(request, env) {
     else {
       const result = await env.DB.prepare(
         `SELECT d.id, d.label, d.sharing_enabled, d.consented_at, d.last_seen_at,
-          (SELECT l.latitude FROM locations l WHERE l.device_id = d.id ORDER BY l.recorded_at DESC LIMIT 1) AS latitude,
-          (SELECT l.longitude FROM locations l WHERE l.device_id = d.id ORDER BY l.recorded_at DESC LIMIT 1) AS longitude,
-          (SELECT l.accuracy_m FROM locations l WHERE l.device_id = d.id ORDER BY l.recorded_at DESC LIMIT 1) AS accuracy_m,
-          (SELECT l.recorded_at FROM locations l WHERE l.device_id = d.id ORDER BY l.recorded_at DESC LIMIT 1) AS location_recorded_at,
-          (SELECT l.received_at FROM locations l WHERE l.device_id = d.id ORDER BY l.recorded_at DESC LIMIT 1) AS location_received_at
+          (SELECT l.latitude FROM locations l WHERE l.device_id = d.id ORDER BY l.received_at DESC, l.id DESC LIMIT 1) AS latitude,
+          (SELECT l.longitude FROM locations l WHERE l.device_id = d.id ORDER BY l.received_at DESC, l.id DESC LIMIT 1) AS longitude,
+          (SELECT l.accuracy_m FROM locations l WHERE l.device_id = d.id ORDER BY l.received_at DESC, l.id DESC LIMIT 1) AS accuracy_m,
+          (SELECT l.recorded_at FROM locations l WHERE l.device_id = d.id ORDER BY l.received_at DESC, l.id DESC LIMIT 1) AS location_recorded_at,
+          (SELECT l.received_at FROM locations l WHERE l.device_id = d.id ORDER BY l.received_at DESC, l.id DESC LIMIT 1) AS location_received_at
          FROM devices d WHERE d.family_id = ? ORDER BY d.created_at`
       ).bind(family.id).all();
       response = json({ family: { id: family.id, parent_label: family.parent_label }, devices: result.results || [] });
@@ -250,7 +296,7 @@ async function handle(request, env) {
         const requested = Number(url.searchParams.get("limit") || 100);
         const limit = Number.isFinite(requested) ? Math.max(1, Math.min(500, Math.floor(requested))) : 100;
         const rows = await env.DB.prepare(
-          "SELECT latitude, longitude, accuracy_m, recorded_at, received_at FROM locations WHERE device_id = ? ORDER BY recorded_at DESC LIMIT ?"
+          "SELECT latitude, longitude, accuracy_m, recorded_at, received_at FROM locations WHERE device_id = ? ORDER BY received_at DESC, id DESC LIMIT ?"
         ).bind(deviceId, limit).all();
         response = json({ device, locations: rows.results || [] });
       }
@@ -301,7 +347,10 @@ export default {
     try {
       return await handle(request, env);
     } catch {
-      return json({ error: "internal_error" }, 500);
+      const response = json({ error: "internal_error" }, 500);
+      const headers = new Headers(response.headers);
+      for (const [key, value] of Object.entries(corsHeaders(request, env))) headers.set(key, value);
+      return new Response(response.body, { status: response.status, headers });
     }
   }
 };
