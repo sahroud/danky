@@ -85,6 +85,16 @@ export class SahroudCentralClient {
     return this.post("/v1/auth/session", { token, ...options });
   }
 
+  accounts(token, options = {}) {
+    if (typeof token !== "string" || !token || token.length > 8192) {
+      throw new TypeError("identity_token_required");
+    }
+    return this.get("/v1/me/accounts", {
+      ...options,
+      headers: { Authorization: "Bearer " + token }
+    });
+  }
+
   me(token, options = {}) {
     return this.get("/v1/me", {
       ...options,
