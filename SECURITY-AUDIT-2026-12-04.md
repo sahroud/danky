@@ -65,6 +65,15 @@ The previously reviewed central API source was on `feat/sahroud-central-foundati
 - Add end-to-end tests using valid signed Firebase ID tokens, relevant claims, key rotation and invalid/revoked sessions.
 - Reconcile the stale deployment-status document with the live central Worker version previously observed as 0.3.0.
 
+## Implemented in this draft PR
+
+- Added D1-backed per-IP, per-route fixed-window limits: 5 requests per 10 minutes for invite creation and 10 per 10 minutes for invite acceptance / device pairing. Only a SHA-256 hash of the IP-and-route key is stored; expired buckets are purged during rate-limit checks.
+- Latest-location selection now uses server receipt time with a stable row-ID tie-breaker; client timestamps more than five minutes in the future are rejected.
+- Unexpected Worker exceptions now preserve the same allowlisted CORS headers as ordinary responses.
+- Added migration `0003_rate_limits.sql` and updated the deployment instructions.
+
+These changes are code-reviewed at diff level only; they have not been deployed or exercised against a non-production D1 database. IP-based throttling is a baseline defense, not a substitute for stronger abuse controls (e.g. account/device-level limits and edge protections).
+
 ## Validation and release gates
 
 1. Add focused unit/integration tests for the Family Guard fixes.
