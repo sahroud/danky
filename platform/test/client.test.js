@@ -145,6 +145,25 @@ test("client rejects empty identity tokens before network access", async () => {
   await assert.rejects(client.authenticate(""), /identity_token_required/);
 });
 
+test("accounts request forwards Firebase token without persistent credential storage", async () => {
+  let observed;
+  const client = new SahroudCentralClient({
+    apiBase: "https://central.example",
+    fetchImpl: async (url, options) => {
+      observed = { url, options };
+      return jsonResponse({ accounts: [{ id: "a1", type: "personal", name: "Personal", role: "owner" }], count: 1 });
+    }
+  });
+  const result = await client.accounts("header.payload.signature");
+  assert.equal(result.count, 1);
+  assert.equal(result.accounts[0].id, "a1");
+  assert.equal(observed.url, "https://central.example/v1/me/accounts");
+  assert.equal(observed.options.method, "GET");
+  assert.equal(observed.options.headers.Authorization, "Bearer header.payload.signature");
+  assert.equal(observed.options.credentials, "omit");
+  assert.equal(observed.options.cache, "no-store");
+});
+
 test("current user request forwards Firebase token in Authorization header", async () => {
   let observed;
   const client = new SahroudCentralClient({
