@@ -76,6 +76,22 @@ async function handle(request, env) {
     return new Response(null, { status: 204, headers: corsHeaders(request, env) });
   }
 
+  const rateScopes = {
+    "/v1/parents/invite": ["parent-invite-create", 5],
+    "/v1/parents/accept": ["parent-invite-accept", 10],
+    "/v1/invites": ["device-invite-create", 5],
+    "/v1/devices/pair": ["device-invite-pair", 10]
+  };
+  if (request.method === "POST" && rateScopes[url.pathname]) {
+    const [scope, maximum] = rateScopes[url.pathname];
+    const limited = await rateLimit(request, env, scope, maximum);
+    if (limited) {
+      const headers = new Headers(limited.headers);
+      for (const [key, value] of Object.entries(corsHeaders(request, env))) headers.set(key, value);
+      return new Response(limited.body, { status: limited.status, headers });
+    }
+  }
+
   let response;
   if (url.pathname === "/health" && request.method === "GET") {
     response = json({ service: "SAHROUD FAMILY GUARD API", status: "ok" });
@@ -102,9 +118,6 @@ async function handle(request, env) {
       }, 201);
     }
   } else if (url.pathname === "/v1/parents/invite" && request.method === "POST") {
-    const limited = await rateLimit(request, env, "parent-invite-create", 5);
-    if (limited) response = limited;
-    else {
     const family = await parentAuth(request, env);
     if (!family) response = json({ error: "unauthorized" }, 401);
     else if (!ownerOnly(family)) response = json({ error: "owner_required" }, 403);
@@ -125,12 +138,7 @@ async function handle(request, env) {
       }, 201);
       }
     }
-      }
-    }
   } else if (url.pathname === "/v1/parents/accept" && request.method === "POST") {
-    const limited = await rateLimit(request, env, "parent-invite-accept", 10);
-    if (limited) response = limited;
-    else {
     const input = await body(request);
     const code = String(input?.invite_code || "").trim().toUpperCase();
     const label = String(input?.parent_label || "").trim().slice(0, 80);
@@ -168,8 +176,6 @@ async function handle(request, env) {
         }
       }
     }
-      }
-    }
   } else if (url.pathname === "/v1/family/subscription" && request.method === "GET") {
     const family = await parentAuth(request, env);
     if (!family) response = json({ error: "unauthorized" }, 401);
@@ -180,9 +186,6 @@ async function handle(request, env) {
       second_parent_subscription: "separate_paid_subscription"
     });
   } else if (url.pathname === "/v1/invites" && request.method === "POST") {
-    const limited = await rateLimit(request, env, "device-invite-create", 5);
-    if (limited) response = limited;
-    else {
     const family = await parentAuth(request, env);
     if (!family) response = json({ error: "unauthorized" }, 401);
     else if (!ownerOnly(family)) response = json({ error: "owner_required" }, 403);
@@ -195,12 +198,7 @@ async function handle(request, env) {
       ).bind(await hash(code), family.id, expires, now()).run();
       response = json({ invite_code: code, expires_at: expires, single_use: true }, 201);
     }
-      }
-    }
   } else if (url.pathname === "/v1/devices/pair" && request.method === "POST") {
-    const limited = await rateLimit(request, env, "device-invite-pair", 10);
-    if (limited) response = limited;
-    else {
     const input = await body(request);
     const code = String(input?.invite_code || "").trim().toUpperCase();
     const label = String(input?.device_label || "").trim().slice(0, 80);
@@ -233,8 +231,6 @@ async function handle(request, env) {
             notice: "اشتراک‌گذاری مکان فعال است و هر زمان از داخل برنامه قابل توقف است."
           }, 201);
         }
-      }
-    }
       }
     }
   } else if (url.pathname === "/v1/location" && request.method === "POST") {
