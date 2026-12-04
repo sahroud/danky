@@ -31,6 +31,7 @@ async function rateLimit(request, env, scope, maximum = 10, windowMs = 10 * 60 *
      RETURNING attempts`
   ).bind(keyHash, windowStart, windowStart + 2 * windowMs,
          windowStart, windowStart, windowStart, windowStart + 2 * windowMs).first();
+  await env.DB.prepare("DELETE FROM request_limits WHERE expires_at < ?").bind(Date.now()).run();
   const attempts = Number(row?.attempts || 0);
   if (attempts <= maximum) return null;
   const retryAfter = Math.max(1, Math.ceil((windowStart + windowMs - Date.now()) / 1000));
