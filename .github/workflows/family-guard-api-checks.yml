@@ -55,7 +55,7 @@ jobs:
 
       - name: Start local Worker
         run: |
-          npx --yes wrangler@4 dev --local --ip 127.0.0.1 --port 8787 --config=family-guard/server/wrangler.toml > /tmp/family-guard-worker.log 2>&1 &
+          npx --yes wrangler@4 dev --local --ip 127.0.0.1 --port 8787 --var ALLOWED_ORIGIN:https://test.example --config=family-guard/server/wrangler.toml > /tmp/family-guard-worker.log 2>&1 &
           echo $! > /tmp/family-guard-worker.pid
           for attempt in $(seq 1 40); do
             if curl --silent --fail http://127.0.0.1:8787/health > /tmp/family-guard-health.json; then
