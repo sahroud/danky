@@ -1,0 +1,54 @@
+name: Family Guard API checks
+
+on:
+  pull_request:
+    paths:
+      - "family-guard/server/**"
+      - ".github/workflows/family-guard-api-checks.yml"
+  push:
+    branches:
+      - "fix/api-cloudflare-firebase-audit"
+    paths:
+      - "family-guard/server/**"
+      - ".github/workflows/family-guard-api-checks.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  syntax-and-migration:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check Worker JavaScript syntax
+        run: node --check family-guard/server/src/index.js
+
+      - name: Validate D1 migration SQL with SQLite
+        run: |
+          python3 - <<'PY'
+          import sqlite3
+          from pathlib import Path
+
+          migration = Path("family-guard/server/migrations/0003_rate_limits.sql")
+          db = sqlite3.connect(":memory:")
+          db.executescript(migration.read_text(encoding="utf-8"))
+
+          columns = {
+              row[1] for row in db.execute("PRAGMA table_info(request_limits)")
+          }
+          expected = {"key_hash", "window_start", "attempts", "expires_at"}
+          assert expected.issubset(columns), f"Missing columns: {expected - columns}"
+
+          indexes = {
+              row[1] for row in db.execute("PRAGMA index_list(request_limits)")
+          }
+          assert "idx_request_limits_expiry" in indexes, "Expiry index missing"
+          print("Migration 0003: SQL valid; table and expiry index present.")
+          PY
