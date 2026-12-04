@@ -287,13 +287,14 @@ async function authenticate(request, env) {
 async function currentUser(request, env) {
   const token = bearerToken(request);
   const identity = await verifyFirebaseIdToken(token, env);
+  const central = await resolveCentralIdentity(env, identity);
   if (!env?.CORE_DB) return json({ error: "core_database_not_configured" }, 503);
 
   const row = await env.CORE_DB.prepare(
-    "SELECT p.id AS principal_id, p.status AS principal_status, a.id AS account_id, a.display_name AS account_name, am.role AS account_role FROM account_identities ai JOIN principals p ON p.id = ai.principal_id JOIN account_memberships am ON am.principal_id = p.id AND am.status = 'active' JOIN accounts a ON a.id = am.account_id AND a.status = 'active' WHERE ai.provider = 'firebase' AND ai.provider_subject = ? AND p.status = 'active' ORDER BY am.created_at LIMIT 1"
-  ).bind(identity.subject).first();
+    "SELECT p.id AS principal_id, p.status AS principal_status, a.id AS account_id, a.display_name AS account_name, am.role AS account_role FROM principals p JOIN account_memberships am ON am.principal_id = p.id AND am.account_id = ? AND am.status = 'active' JOIN accounts a ON a.id = am.account_id AND a.status = 'active' WHERE p.id = ? AND p.status = 'active' LIMIT 1"
+  ).bind(central.accountId, central.principalId).first();
 
-  if (!row) return json({ error: "central_identity_not_found" }, 404);
+  if (!row) throw Object.assign(new Error("active_account_membership_required"), { status: 403 });
   return json({
     user: {
       principal_id: row.principal_id,
