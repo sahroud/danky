@@ -22,13 +22,16 @@
 9. برای حفظ خانواده‌ها و توکن‌های قبلی و افزودن حساب مستقل والد دوم، فایل مهاجرت زیر را نیز یک‌بار در کنسول D1 اجرا کنید:
    https://github.com/sahroud/danky/blob/main/family-guard/server/migrations/0002_multi_parent.sql
 10. پس از اجرای موفق مهاجرت، جدول‌های family_members و parent_invites نیز باید وجود داشته باشند. مهاجرت، توکن والد فعلی را به نقش والد اصلی منتقل می‌کند و داده‌های قبلی را حذف نمی‌کند.
+11. مهاجرت امنیتی 0003 را نیز یک‌بار اجرا کنید تا جدول محدودسازی درخواست‌ها ساخته شود:
+   https://github.com/sahroud/danky/blob/fix/api-cloudflare-firebase-audit/family-guard/server/migrations/0003_rate_limits.sql
+12. پیش از استقرار کد Worker جدید، وجود جدول request_limits را در D1 بررسی کنید. این مرحله برای جلوگیری از خطای 500 در مسیرهای دعوت ضروری است.
 
 ## بخش ۲ — ساخت Worker API
 
 1. در Cloudflare از Workers & Pages گزینهٔ Create و سپس Worker را انتخاب کنید.
 2. نام Worker را sahroud-family-guard-api قرار دهید و آن را ایجاد کنید.
 3. فایل زیر را در GitHub باز کنید و محتوای کامل آن را کپی کنید:
-   https://github.com/sahroud/danky/blob/main/family-guard/server/src/index.js
+   https://github.com/sahroud/danky/blob/fix/api-cloudflare-firebase-audit/family-guard/server/src/index.js
 4. در داشبورد Worker گزینهٔ Edit code را بزنید، کد نمونه را با محتوای کامل فایل جایگزین و Deploy کنید.
 5. به Settings → Bindings بروید و یک D1 database binding اضافه کنید:
    - Variable name: DB
