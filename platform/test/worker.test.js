@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { API_VERSION } from "../src/index.js";
+import worker, { API_VERSION, resolveCentralIdentity } from "../src/index.js";
 
 const request = (path, options = {}) =>
   new Request("https://central.example" + path, options);
@@ -34,6 +34,59 @@ const productRows = [
   { product_key: "family-guard", display_name: "SAHROUD FAMILY GUARD", category: "safety", lifecycle_status: "development" },
   { product_key: "steel", display_name: "SAHROUD STEEL", category: "engineering", lifecycle_status: "development" }
 ];
+
+
+function identityDatabase({ principalStatus = "active", membership = { account_id: "account-active" } } = {}) {
+  const statements = [];
+  return {
+    statements,
+    prepare(sql) {
+      let values = [];
+      statements.push(sql);
+      return {
+        bind(...args) { values = args; return this; },
+        async first() {
+          if (sql.includes("FROM account_identities ai JOIN principals p")) {
+            return { principal_id: "principal-1", principal_status: principalStatus };
+          }
+          if (sql.includes("FROM account_memberships am JOIN accounts a")) {
+            return membership;
+          }
+          return null;
+        }
+      };
+    }
+  };
+}
+
+test("central identity rejects a suspended principal instead of provisioning a replacement", async () => {
+  const db = identityDatabase({ principalStatus: "suspended" });
+  await assert.rejects(
+    resolveCentralIdentity({ CORE_DB: db }, { subject: "firebase-user-1" }),
+    error => error.status === 403 && error.message === "principal_not_active"
+  );
+  assert.equal(db.statements.length, 1);
+});
+
+test("central identity rejects principals without an active membership in an active account", async () => {
+  const db = identityDatabase({ membership: null });
+  await assert.rejects(
+    resolveCentralIdentity({ CORE_DB: db }, { subject: "firebase-user-1" }),
+    error => error.status === 403 && error.message === "active_account_membership_required"
+  );
+  assert.match(db.statements[1], /a\.status = 'active'/);
+});
+
+test("central identity resolves only an active account membership", async () => {
+  const db = identityDatabase({ membership: { account_id: "account-active" } });
+  const identity = await resolveCentralIdentity(
+    { CORE_DB: db },
+    { subject: "firebase-user-1" }
+  );
+  assert.deepEqual(identity, { principalId: "principal-1", accountId: "account-active" });
+  assert.match(db.statements[1], /am\.status = 'active'/);
+  assert.match(db.statements[1], /a\.status = 'active'/);
+});
 
 test("health reports a healthy core database", async () => {
   const response = await worker.fetch(request("/health"), { CORE_DB: mockDatabase() });
