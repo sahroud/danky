@@ -3,7 +3,7 @@ import { TextToSpeech } from '@capacitor-community/text-to-speech';
 
 const PREFIX_MIN = 21000;
 const PREFIX_MAX = 21999;
-const CHANNEL_ID = 'sahroud-gam-be-gam-sound-v3';
+const CHANNEL_ID = 'sahroud-gam-be-gam-sound-v4';
 let lastSignature = '';
 let syncing = false;
 
@@ -72,7 +72,7 @@ async function ensureChannel() {
       description: 'صدای یادآور پایان مطالعه و استراحت و فعالیت‌های برنامه',
       importance: 5,
       visibility: 1,
-      sound: 'notification',
+      sound: 'notification.wav',
       vibration: true
     });
   } catch (error) {
@@ -102,9 +102,9 @@ async function scheduleToday(force = false) {
         id: stableId(label, at),
         title: 'گام‌به‌گام تا موفقیت',
         body: 'زمان ' + label + ' رسیده است.',
-        schedule: { at },
+        schedule: { at, allowWhileIdle: true },
         channelId: CHANNEL_ID,
-        sound: 'notification'
+        sound: 'notification.wav'
       }));
       await LocalNotifications.schedule({ notifications });
     }
@@ -153,12 +153,12 @@ async function testNotificationSound() {
     await ensureChannel();
     await LocalNotifications.schedule({
       notifications: [{
-        id: 21999,
+        id: 22999,
         title: 'آزمایش صدای زنگ',
         body: 'اگر صدای زنگ شنیده شد، اعلان صوتی گوشی فعال است.',
-        schedule: { at: new Date(Date.now() + 3000) },
+        schedule: { at: new Date(Date.now() + 3000), allowWhileIdle: true },
         channelId: CHANNEL_ID,
-        sound: 'notification'
+        sound: 'notification.wav'
       }]
     });
     const status = document.getElementById('feedback');
