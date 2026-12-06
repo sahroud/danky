@@ -177,11 +177,14 @@ async function testNotificationSound() {
 
 async function speakPersian(text) {
   try {
-    const support = await TextToSpeech.isLanguageSupported({ lang: 'fa-IR' });
-    if (!support?.supported) {
+    const supported = await TextToSpeech.getSupportedLanguages();
+    const languages = Array.isArray(supported?.languages) ? supported.languages : [];
+    const persian = languages.find(lang => /^fa[-_]IR$/i.test(lang)) ||
+      languages.find(lang => /^fa([-_]|$)/i.test(lang));
+    if (!persian) {
       const status = document.getElementById('feedback');
       if (status) {
-        status.textContent = 'موتور گفتار گوشی زبان فارسی را پشتیبانی نمی‌کند. در تنظیمات Android، بخش تبدیل متن به گفتار، داده صوتی فارسی را نصب کن.';
+        status.textContent = 'در فهرست زبان‌های موتور گفتار گوشی، فارسی پیدا نشد. در تنظیمات Android بخش تبدیل متن به گفتار، صدای فارسی را نصب و دوباره آزمایش کن.';
         status.classList.remove('hidden');
       }
       return false;
@@ -189,12 +192,17 @@ async function speakPersian(text) {
     await TextToSpeech.stop();
     await TextToSpeech.speak({
       text,
-      lang: 'fa-IR',
+      lang: persian,
       rate: 0.9,
       pitch: 1.0,
       volume: 1.0,
       queueStrategy: 0
     });
+    const status = document.getElementById('feedback');
+    if (status) {
+      status.textContent = 'پیام صوتی فارسی با زبان ' + persian + ' در حال پخش است.';
+      status.classList.remove('hidden');
+    }
     return true;
   } catch (error) {
     console.error('Native Persian TTS failed:', error);
