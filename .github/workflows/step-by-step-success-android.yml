@@ -42,6 +42,8 @@ jobs:
           mkdir -p www
           cp ../index.html ../manifest.webmanifest ../sw.js ../icon.svg www/
           npx cap add android
+          npx esbuild android-bridge.js --bundle --platform=browser --format=iife --outfile=www/android-bridge.bundle.js
+          python -c "from pathlib import Path; p=Path('www/index.html'); s=p.read_text(encoding='utf-8'); marker='</body>'; assert marker in s; p.write_text(s.replace(marker, '<script src=\"./android-bridge.bundle.js\"></script>'+marker, 1), encoding='utf-8')"
           npx cap sync android
 
       - name: Build debug APK
