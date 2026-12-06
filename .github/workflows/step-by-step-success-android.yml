@@ -73,20 +73,20 @@ jobs:
         run: |
           python - <<'PY'
           from pathlib import Path
-          p = Path('app/build.gradle')
-          if p.exists():
-              s = p.read_text()
-              import re
-              s = re.sub(r'versionCode\\s+\\d+', 'versionCode 2', s, count=1)
-              s = re.sub(r'versionName\\s+["\\'][^"\\']*["\\']', "versionName '1.1.0'", s, count=1)
-              p.write_text(s)
-          else:
-              p = Path('app/build.gradle.kts')
-              if p.exists():
-                  s = p.read_text()
-                  s = re.sub(r'versionCode\\s*=\\s*\\d+', 'versionCode = 2', s, count=1)
-                  s = re.sub(r'versionName\\s*=\\s*["\\'][^"\\']*["\\']', 'versionName = "1.1.0"', s, count=1)
-                  p.write_text(s)
+          for filename, kotlin in [('app/build.gradle', False), ('app/build.gradle.kts', True)]:
+              p = Path(filename)
+              if not p.exists():
+                  continue
+              lines = p.read_text().splitlines()
+              for i, line in enumerate(lines):
+                  stripped = line.strip()
+                  indent = line[:len(line) - len(line.lstrip())]
+                  if stripped.startswith('versionCode'):
+                      lines[i] = indent + ('versionCode = 2' if kotlin else 'versionCode 2')
+                  elif stripped.startswith('versionName'):
+                      lines[i] = indent + ('versionName = "1.1.0"' if kotlin else "versionName '1.1.0'")
+              p.write_text('\\n'.join(lines) + '\\n')
+              break
           PY
 
       - name: Build Android APK
