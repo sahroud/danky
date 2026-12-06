@@ -227,7 +227,40 @@ async function speakPersian(text) {
   }
 }
 
-window.SAHROUD_TTS = { speak: speakPersian };
+
+async function speakEnglish(text) {
+  const status = document.getElementById('voiceTestStatus') || document.getElementById('feedback');
+  const show = message => {
+    if (status) { status.textContent = message; status.classList.remove('hidden'); }
+  };
+  try {
+    const supported = await TextToSpeech.getSupportedLanguages();
+    const languages = Array.isArray(supported?.languages) ? supported.languages : [];
+    const english = ['en-US', 'en-GB', 'en'].find(wanted =>
+      languages.some(lang => String(lang).toLowerCase() === wanted.toLowerCase())
+    ) || languages.find(lang => /^en([-_]|$)/i.test(String(lang))) || 'en-US';
+    const voicesResult = await TextToSpeech.getSupportedVoices().catch(() => ({ voices: [] }));
+    const voices = Array.isArray(voicesResult?.voices) ? voicesResult.voices : [];
+    const voiceIndex = voices.findIndex(v =>
+      String(v?.lang || '').toLowerCase() === String(english).toLowerCase()
+    );
+    await TextToSpeech.stop();
+    show('English voice selected (' + english + '); starting playback…');
+    await TextToSpeech.speak({
+      text, lang: english,
+      ...(voiceIndex >= 0 ? { voice: voiceIndex } : {}),
+      rate: 0.9, pitch: 1.0, volume: 1.0, queueStrategy: 0
+    });
+    show('English speech request completed (' + english + '). Did you hear the sentence?');
+    return true;
+  } catch (error) {
+    console.error('Native English TTS failed:', error);
+    show('English speech failed: ' + (error?.message || error));
+    return false;
+  }
+}
+
+window.SAHROUD_TTS = { speak: speakPersian, speakEnglish };
 
 function start() {
   if (!isAndroid()) return;
