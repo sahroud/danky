@@ -1,4 +1,5 @@
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { TextToSpeech } from '@capacitor-community/text-to-speech';
 
 const PREFIX_MIN = 21000;
 const PREFIX_MAX = 21999;
@@ -173,6 +174,40 @@ async function testNotificationSound() {
     }
   }
 }
+
+async function speakPersian(text) {
+  try {
+    const support = await TextToSpeech.isLanguageSupported({ lang: 'fa-IR' });
+    if (!support?.supported) {
+      const status = document.getElementById('feedback');
+      if (status) {
+        status.textContent = 'موتور گفتار گوشی زبان فارسی را پشتیبانی نمی‌کند. در تنظیمات Android، بخش تبدیل متن به گفتار، داده صوتی فارسی را نصب کن.';
+        status.classList.remove('hidden');
+      }
+      return false;
+    }
+    await TextToSpeech.stop();
+    await TextToSpeech.speak({
+      text,
+      lang: 'fa-IR',
+      rate: 0.9,
+      pitch: 1.0,
+      volume: 1.0,
+      queueStrategy: 0
+    });
+    return true;
+  } catch (error) {
+    console.error('Native Persian TTS failed:', error);
+    const status = document.getElementById('feedback');
+    if (status) {
+      status.textContent = 'پخش گفتار فارسی ناموفق بود. موتور تبدیل متن به گفتار اندروید و نصب صدای فارسی را بررسی کن. جزئیات: ' + (error?.message || error);
+      status.classList.remove('hidden');
+    }
+    return false;
+  }
+}
+
+window.SAHROUD_TTS = { speak: speakPersian };
 
 function start() {
   if (!isAndroid()) return;
