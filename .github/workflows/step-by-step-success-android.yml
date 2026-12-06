@@ -42,6 +42,28 @@ jobs:
           mkdir -p www
           cp ../index.html ../manifest.webmanifest ../sw.js ../icon.svg www/
           npx cap add android
+          mkdir -p android/app/src/main/res/raw
+          python - <<'PY'
+          import math, struct, wave
+          from pathlib import Path
+          path = Path('android/app/src/main/res/raw/notification.wav')
+          rate = 44100
+          samples = []
+          for i in range(rate):
+              t = i / rate
+              # Two clear, short rising alert tones with a brief pause.
+              active = (t < 0.28) or (0.40 <= t < 0.78)
+              freq = 880 if t < 0.28 else 1046.5
+              envelope = min(1.0, (t % 0.4) / 0.025, (0.28 - (t % 0.4)) / 0.035) if active else 0.0
+              value = int(11000 * max(0.0, envelope) * math.sin(2 * math.pi * freq * t))
+              samples.append(struct.pack('<h', value))
+          with wave.open(str(path), 'wb') as wav:
+              wav.setnchannels(1)
+              wav.setsampwidth(2)
+              wav.setframerate(rate)
+              wav.writeframes(b''.join(samples))
+          print(f'Created Android alert sound: {path}')
+          PY
           npx esbuild android-bridge.js --bundle --platform=browser --format=iife --outfile=www/android-bridge.bundle.js
           python -c "from pathlib import Path; p=Path('www/index.html'); s=p.read_text(encoding='utf-8'); marker='</body>'; assert marker in s; p.write_text(s.replace(marker, '<script src=\"./android-bridge.bundle.js\"></script>'+marker, 1), encoding='utf-8')"
           npx cap sync android
