@@ -2,7 +2,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 
 const PREFIX_MIN = 21000;
 const PREFIX_MAX = 21999;
-const CHANNEL_ID = 'sahroud-gam-be-gam-sound-v2';
+const CHANNEL_ID = 'sahroud-gam-be-gam-sound-v3';
 let lastSignature = '';
 let syncing = false;
 
@@ -33,6 +33,26 @@ function getTodayTasks() {
   return result;
 }
 
+function getPhaseTasks() {
+  const result = [];
+  try {
+    const current = JSON.parse(localStorage.getItem('sahroud_gts_currentActivity') || 'null');
+    if (!current?.phase || !Number.isFinite(current.phaseEndsAt)) return result;
+    const end = new Date(current.phaseEndsAt);
+    if (end.getTime() <= Date.now() + 5000) return result;
+    if (current.phase === 'studying') {
+      result.push({ label: 'پایان زمان مطالعه', at: end });
+      const restEnd = new Date(end.getTime() + Math.max(1, Number(current.breakMinutes) || 15) * 60000);
+      result.push({ label: 'پایان زمان استراحت', at: restEnd });
+    } else if (current.phase === 'resting') {
+      result.push({ label: 'پایان زمان استراحت', at: end });
+    }
+  } catch (error) {
+    console.warn('Could not read current study phase:', error);
+  }
+  return result;
+}
+
 function stableId(label, at) {
   let hash = 2166136261;
   const source = label + '|' + at.toISOString().slice(0, 16);
@@ -47,11 +67,11 @@ async function ensureChannel() {
   try {
     await LocalNotifications.createChannel({
       id: CHANNEL_ID,
-      name: 'یادآورهای برنامه روزانه',
-      description: 'یادآوری زمان فعالیت‌های برنامه گام‌به‌گام تا موفقیت',
+      name: 'زنگ پایان فعالیت‌ها',
+      description: 'صدای یادآور پایان مطالعه و استراحت و فعالیت‌های برنامه',
       importance: 5,
       visibility: 1,
-      sound: 'notification.wav',
+      sound: 'notification',
       vibration: true
     });
   } catch (error) {
@@ -61,7 +81,7 @@ async function ensureChannel() {
 
 async function scheduleToday(force = false) {
   if (!isAndroid() || syncing) return;
-  const tasks = getTodayTasks();
+  const tasks = [...getTodayTasks(), ...getPhaseTasks()];
   const signature = tasks.map(x => x.label + '@' + x.at.toISOString()).join('|');
   if (!force && signature === lastSignature) return;
   syncing = true;
@@ -83,18 +103,23 @@ async function scheduleToday(force = false) {
         body: 'زمان ' + label + ' رسیده است.',
         schedule: { at },
         channelId: CHANNEL_ID,
-        sound: 'notification.wav'
+        sound: 'notification'
       }));
       await LocalNotifications.schedule({ notifications });
     }
     lastSignature = signature;
     const status = document.getElementById('feedback');
-    if (status && tasks.length) {
-      status.textContent = 'یادآورهای اندروید برای ' + tasks.length + ' فعالیت آینده تنظیم شد.';
+    if (status) {
+      status.textContent = 'یادآورهای گوشی برای ' + tasks.length + ' زمان آینده تنظیم شد.';
       status.classList.remove('hidden');
     }
   } catch (error) {
     console.error('Could not schedule local notifications:', error);
+    const status = document.getElementById('feedback');
+    if (status) {
+      status.textContent = 'تنظیم زنگ گوشی ناموفق بود: ' + (error?.message || error);
+      status.classList.remove('hidden');
+    }
   } finally {
     syncing = false;
   }
@@ -119,10 +144,43 @@ async function requestAndSchedule() {
   }
 }
 
+async function testNotificationSound() {
+  if (!isAndroid()) return;
+  try {
+    const permission = await LocalNotifications.requestPermissions();
+    if (permission.display !== 'granted') throw new Error('مجوز اعلان فعال نیست.');
+    await ensureChannel();
+    await LocalNotifications.schedule({
+      notifications: [{
+        id: 21999,
+        title: 'آزمایش صدای زنگ',
+        body: 'اگر صدای زنگ شنیده شد، اعلان صوتی گوشی فعال است.',
+        schedule: { at: new Date(Date.now() + 3000) },
+        channelId: CHANNEL_ID,
+        sound: 'notification'
+      }]
+    });
+    const status = document.getElementById('feedback');
+    if (status) {
+      status.textContent = 'سه ثانیه دیگر زنگ آزمایشی پخش می‌شود؛ صدای اعلان گوشی را بررسی کن.';
+      status.classList.remove('hidden');
+    }
+  } catch (error) {
+    const status = document.getElementById('feedback');
+    if (status) {
+      status.textContent = 'آزمایش زنگ ناموفق بود: ' + (error?.message || error);
+      status.classList.remove('hidden');
+    }
+  }
+}
+
 function start() {
   if (!isAndroid()) return;
   document.getElementById('notify')?.addEventListener('click', () => {
     setTimeout(requestAndSchedule, 0);
+  });
+  document.getElementById('soundTest')?.addEventListener('click', () => {
+    setTimeout(testNotificationSound, 0);
   });
   document.getElementById('saveToday')?.addEventListener('click', () => {
     setTimeout(() => scheduleToday(true), 250);
@@ -136,6 +194,7 @@ function start() {
       childList: true, subtree: true, characterData: true
     });
   }
+  window.addEventListener('sahroud:phase-changed', () => scheduleToday(true));
   scheduleToday(true);
   setInterval(() => scheduleToday(), 30000);
   document.addEventListener('visibilitychange', () => {
