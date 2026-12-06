@@ -2,7 +2,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 
 const PREFIX_MIN = 21000;
 const PREFIX_MAX = 21999;
-const CHANNEL_ID = 'sahroud-gam-be-gam';
+const CHANNEL_ID = 'sahroud-gam-be-gam-sound-v2';
 let lastSignature = '';
 let syncing = false;
 
@@ -51,6 +51,7 @@ async function ensureChannel() {
       description: 'یادآوری زمان فعالیت‌های برنامه گام‌به‌گام تا موفقیت',
       importance: 5,
       visibility: 1,
+      sound: 'notification.wav',
       vibration: true
     });
   } catch (error) {
@@ -81,7 +82,8 @@ async function scheduleToday(force = false) {
         title: 'گام‌به‌گام تا موفقیت',
         body: 'زمان ' + label + ' رسیده است.',
         schedule: { at },
-        channelId: CHANNEL_ID
+        channelId: CHANNEL_ID,
+        sound: 'notification.wav'
       }));
       await LocalNotifications.schedule({ notifications });
     }
