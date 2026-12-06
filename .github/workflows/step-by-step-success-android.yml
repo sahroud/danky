@@ -13,8 +13,13 @@ permissions:
   contents: write
 
 jobs:
-  build-debug-apk:
+  build-android-apk:
     runs-on: ubuntu-latest
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -48,27 +53,30 @@ jobs:
           from pathlib import Path
           path = Path('android/app/src/main/res/raw/notification.wav')
           rate = 44100
-          samples = []
+          frames = []
           for i in range(rate):
               t = i / rate
-              # Two clear, short rising alert tones with a brief pause.
-              active = (t < 0.28) or (0.40 <= t < 0.78)
-              freq = 880 if t < 0.28 else 1046.5
-              envelope = min(1.0, (t % 0.4) / 0.025, (0.28 - (t % 0.4)) / 0.035) if active else 0.0
-              value = int(11000 * max(0.0, envelope) * math.sin(2 * math.pi * freq * t))
-              samples.append(struct.pack('<h', value))
+              if t < 0.28:
+                  freq, local = 880, t
+              elif 0.40 <= t < 0.78:
+                  freq, local = 1046.5, t - 0.40
+              else:
+                  freq, local = 0, 0
+              envelope = min(1.0, local / 0.025, max(0.0, (0.28 if t < 0.28 else 0.38) - local) / 0.035) if freq else 0.0
+              sample = int(11000 * envelope * math.sin(2 * math.pi * freq * t)) if freq else 0
+              frames.append(struct.pack('<h', sample))
           with wave.open(str(path), 'wb') as wav:
               wav.setnchannels(1)
               wav.setsampwidth(2)
               wav.setframerate(rate)
-              wav.writeframes(b''.join(samples))
+              wav.writeframes(b''.join(frames))
           print(f'Created Android alert sound: {path}')
           PY
           npx esbuild android-bridge.js --bundle --platform=browser --format=iife --outfile=www/android-bridge.bundle.js
           python -c "from pathlib import Path; p=Path('www/index.html'); s=p.read_text(encoding='utf-8'); marker='</body>'; assert marker in s; p.write_text(s.replace(marker, '<script src=\"./android-bridge.bundle.js\"></script>'+marker, 1), encoding='utf-8')"
           npx cap sync android
 
-      - name: Set Android version and prepare versioned APK filename
+      - name: Set Android version 1.2.0
         working-directory: step-by-step-success/android/android
         run: |
           python - <<'PY'
@@ -82,37 +90,74 @@ jobs:
                   stripped = line.strip()
                   indent = line[:len(line) - len(line.lstrip())]
                   if stripped.startswith('versionCode'):
-                      lines[i] = indent + ('versionCode = 2' if kotlin else 'versionCode 2')
+                      lines[i] = indent + ('versionCode = 3' if kotlin else 'versionCode 3')
                   elif stripped.startswith('versionName'):
-                      lines[i] = indent + ('versionName = "1.1.0"' if kotlin else "versionName '1.1.0'")
+                      lines[i] = indent + ('versionName = "1.2.0"' if kotlin else "versionName '1.2.0'")
               p.write_text('\n'.join(lines) + '\n')
               break
           PY
 
-      - name: Build Android APK
+      - name: Decode persistent release signing key
+        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' }}
+        working-directory: step-by-step-success/android/android
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > app/sahroud-release.keystore
+          test -s app/sahroud-release.keystore
+          cat >> app/build.gradle <<'GRADLE'
+
+          android {
+              signingConfigs {
+                  release {
+                      storeFile file("sahroud-release.keystore")
+                      storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                      keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.release
+                      minifyEnabled false
+                  }
+              }
+          }
+          GRADLE
+
+      - name: Build signed release APK
+        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != '' }}
+        working-directory: step-by-step-success/android/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk dist/SAHROUD-GamBeGam-v1.2.0.apk
+
+      - name: Build diagnostic debug APK (not for updating installed app)
+        if: ${{ env.ANDROID_KEYSTORE_BASE64 == '' || env.ANDROID_KEYSTORE_PASSWORD == '' || env.ANDROID_KEY_ALIAS == '' || env.ANDROID_KEY_PASSWORD == '' }}
         working-directory: step-by-step-success/android/android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/SAHROUD-GamBeGam-v1.1.0.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/SAHROUD-GamBeGam-v1.2.0-DEBUG-ONLY.apk
 
-      - name: Upload versioned APK artifact
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SAHROUD-GamBeGam-v1.1.0-APK
-          path: step-by-step-success/android/android/dist/SAHROUD-GamBeGam-v1.1.0.apk
+          name: SAHROUD-GamBeGam-v1.2.0-APK
+          path: step-by-step-success/android/android/dist/*.apk
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish direct APK download
+      - name: Publish stable signed APK
+        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != '' }}
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: gam-be-gam-v1.1.0
-          name: SAHROUD گام‌به‌گام تا موفقیت نسخه ۱.۱.۰
+          tag_name: gam-be-gam-v1.2.0
+          name: SAHROUD گام‌به‌گام تا موفقیت نسخه ۱.۲.۰
           body: |
-            نسخه ۱.۱.۰ برنامه گام‌به‌گام تا موفقیت.
-            برای نصب روی نسخه قبلی، ابتدا از اطلاعات برنامه پشتیبان JSON بگیرید.
-          files: step-by-step-success/android/android/dist/SAHROUD-GamBeGam-v1.1.0.apk
+            نسخه ۱.۲.۰ با امضای ثابت SAHROUD.
+            برای نصب به‌روزرسانی روی نسخه قبلی، کلید امضای این نسخه و نسخه‌های آینده یکسان است.
+          files: step-by-step-success/android/android/dist/SAHROUD-GamBeGam-v1.2.0.apk
           fail_on_unmatched_files: true
           make_latest: true
