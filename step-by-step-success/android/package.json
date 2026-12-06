@@ -1,8 +1,8 @@
 {
   "name": "sahroud-gam-be-gam-android",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
-  "description": "SAHROUD Gam-be-Gam Android app v1.1.0",
+  "description": "SAHROUD Gam-be-Gam Android app v1.2.0",
   "scripts": {
     "copyweb": "mkdir -p www && cp ../index.html ../manifest.webmanifest ../sw.js ../icon.svg www/",
     "sync": "npm run copyweb && cap sync android"
