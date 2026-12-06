@@ -1,0 +1,150 @@
+import { LocalNotifications } from '@capacitor/local-notifications';
+
+const PREFIX_MIN = 21000;
+const PREFIX_MAX = 21999;
+const CHANNEL_ID = 'sahroud-gam-be-gam';
+let lastSignature = '';
+let syncing = false;
+
+const isAndroid = () =>
+  !!window.Capacitor?.isNativePlatform?.() &&
+  window.Capacitor?.getPlatform?.() === 'android';
+
+const toLatinDigits = value =>
+  String(value).replace(/[۰-۹٠-٩]/g, d =>
+    '۰۱۲۳۴۵۶۷۸۹'.indexOf(d) >= 0
+      ? String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+      : String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+  );
+
+function getTodayTasks() {
+  const rows = [...document.querySelectorAll('#timeline .task')];
+  const now = new Date();
+  const result = [];
+  for (const row of rows) {
+    const label = row.querySelector('b')?.textContent?.trim();
+    const clock = toLatinDigits(row.querySelector('span')?.textContent?.trim() || '');
+    const match = /^(\d{1,2}):(\d{2})$/.exec(clock);
+    if (!label || !match) continue;
+    const at = new Date(now.getFullYear(), now.getMonth(), now.getDate(),
+      Number(match[1]), Number(match[2]), 0, 0);
+    if (at.getTime() > now.getTime() + 5000) result.push({ label, at });
+  }
+  return result;
+}
+
+function stableId(label, at) {
+  let hash = 2166136261;
+  const source = label + '|' + at.toISOString().slice(0, 16);
+  for (let i = 0; i < source.length; i++) {
+    hash ^= source.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return PREFIX_MIN + (Math.abs(hash >>> 0) % (PREFIX_MAX - PREFIX_MIN + 1));
+}
+
+async function ensureChannel() {
+  try {
+    await LocalNotifications.createChannel({
+      id: CHANNEL_ID,
+      name: 'یادآورهای برنامه روزانه',
+      description: 'یادآوری زمان فعالیت‌های برنامه گام‌به‌گام تا موفقیت',
+      importance: 5,
+      visibility: 1,
+      vibration: true
+    });
+  } catch (error) {
+    console.warn('Notification channel setup:', error);
+  }
+}
+
+async function scheduleToday(force = false) {
+  if (!isAndroid() || syncing) return;
+  const tasks = getTodayTasks();
+  const signature = tasks.map(x => x.label + '@' + x.at.toISOString()).join('|');
+  if (!force && signature === lastSignature) return;
+  syncing = true;
+  try {
+    const permission = await LocalNotifications.checkPermissions();
+    if (permission.display !== 'granted') return;
+    await ensureChannel();
+    const pending = await LocalNotifications.getPending();
+    const owned = (pending.notifications || []).filter(n =>
+      n.id >= PREFIX_MIN && n.id <= PREFIX_MAX
+    );
+    if (owned.length) {
+      await LocalNotifications.cancel({ notifications: owned.map(n => ({ id: n.id })) });
+    }
+    if (tasks.length) {
+      const notifications = tasks.map(({ label, at }) => ({
+        id: stableId(label, at),
+        title: 'گام‌به‌گام تا موفقیت',
+        body: 'زمان ' + label + ' رسیده است.',
+        schedule: { at },
+        channelId: CHANNEL_ID,
+        smallIcon: 'ic_stat_icon_config_sample',
+        actionTypeId: ''
+      }));
+      await LocalNotifications.schedule({ notifications });
+    }
+    lastSignature = signature;
+    const status = document.getElementById('feedback');
+    if (status && tasks.length) {
+      status.textContent = 'یادآورهای اندروید برای ' + tasks.length + ' فعالیت آینده تنظیم شد.';
+      status.classList.remove('hidden');
+    }
+  } catch (error) {
+    console.error('Could not schedule local notifications:', error);
+  } finally {
+    syncing = false;
+  }
+}
+
+async function requestAndSchedule() {
+  if (!isAndroid()) return;
+  try {
+    const permission = await LocalNotifications.requestPermissions();
+    if (permission.display === 'granted') {
+      lastSignature = '';
+      await scheduleToday(true);
+    } else {
+      const status = document.getElementById('feedback');
+      if (status) {
+        status.textContent = 'مجوز اعلان داده نشد؛ از تنظیمات گوشی مجوز اعلان برنامه را فعال کن.';
+        status.classList.remove('hidden');
+      }
+    }
+  } catch (error) {
+    console.error('Notification permission request failed:', error);
+  }
+}
+
+function start() {
+  if (!isAndroid()) return;
+  document.getElementById('notify')?.addEventListener('click', () => {
+    setTimeout(requestAndSchedule, 0);
+  });
+  document.getElementById('saveToday')?.addEventListener('click', () => {
+    setTimeout(() => scheduleToday(true), 250);
+  });
+  document.getElementById('saveSettings')?.addEventListener('click', () => {
+    setTimeout(() => scheduleToday(true), 250);
+  });
+  const timeline = document.getElementById('timeline');
+  if (timeline) {
+    new MutationObserver(() => scheduleToday()).observe(timeline, {
+      childList: true, subtree: true, characterData: true
+    });
+  }
+  scheduleToday(true);
+  setInterval(() => scheduleToday(), 30000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) scheduleToday(true);
+  });
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', start, { once: true });
+} else {
+  start();
+}
