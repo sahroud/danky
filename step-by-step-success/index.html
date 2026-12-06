@@ -37,7 +37,12 @@ const fa=n=>String(n).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]),mins=t=>{if(!t
 function selectFill(id,max){for(let i=0;i<=max;i++){let o=document.createElement('option');o.value=i;o.textContent=fa(String(i).padStart(2,'0'));$(id).append(o)}}selectFill('restH',14);selectFill('restM',59);selectFill('personalH',8);selectFill('personalM',59);
 $('restH').onchange=()=>{let max=+$('restH').value===14?30:59;[...$('restM').options].forEach(o=>o.disabled=+o.value>max);if(+$('restM').value>max)$('restM').value=max};
 function speak(s){
- if(window.Capacitor?.isNativePlatform?.()&&window.SAHROUD_TTS?.speak){window.SAHROUD_TTS.speak(s);return true}
+ if(window.Capacitor?.isNativePlatform?.()&&window.SAHROUD_TTS?.speak){
+  Promise.resolve(window.SAHROUD_TTS.speak(s)).then(ok=>{
+   if(ok!==true)speakBrowser(s);
+  }).catch(()=>speakBrowser(s));
+  return true
+ }
  if(!('speechSynthesis'in window)||!('SpeechSynthesisUtterance'in window)){
   say('قابلیت گفتار در این گوشی در دسترس نیست. موتور تبدیل متن به گفتار اندروید را بررسی کن.');return false
  }
@@ -60,6 +65,19 @@ function speak(s){
   setTimeout(()=>{if(synth.pending||synth.speaking)return;const box=$('feedback');box.textContent='صدای گفتار شروع نشد؛ موتور گفتار فارسی اندروید را بررسی کن.';box.classList.remove('hidden')},1800);
   return true
  }catch(error){say('خطا در پخش پیام صوتی: '+(error.message||error));return false}
+}
+function speakBrowser(s){
+ if(!('speechSynthesis'in window)||!('SpeechSynthesisUtterance'in window)){
+  const box=$('feedback');box.textContent='گفتار فارسی در دسترس نیست؛ صدای فارسی موتور تبدیل متن به گفتار گوشی را نصب کنید.';box.classList.remove('hidden');return false
+ }
+ try{
+  const synth=window.speechSynthesis;synth.cancel();
+  const utterance=new SpeechSynthesisUtterance(s);utterance.lang='fa-IR';utterance.rate=.9;utterance.volume=1;
+  const voices=synth.getVoices();const faVoice=voices.find(v=>/^fa([-_]|$)/i.test(v.lang));if(faVoice)utterance.voice=faVoice;
+  utterance.onerror=e=>{const box=$('feedback');box.textContent='پخش گفتار فارسی انجام نشد: '+e.error+'؛ صدای فارسی را در تنظیمات تبدیل متن به گفتار نصب کنید.';box.classList.remove('hidden')};
+  utterance.onstart=()=>{const box=$('feedback');box.textContent='پیام صوتی فارسی در حال پخش است.';box.classList.remove('hidden')};
+  synth.resume();synth.speak(utterance);return true
+ }catch(error){const box=$('feedback');box.textContent='خطا در پخش گفتار فارسی: '+(error.message||error);box.classList.remove('hidden');return false}
 }
 function say(s,voice=false){$('feedback').textContent=s;$('feedback').classList.remove('hidden');if(voice)speak(s)}
 function header(){let d=new Date();$('clock').textContent=d.toLocaleTimeString('fa-IR');$('date').textContent=new Intl.DateTimeFormat('fa-IR',{dateStyle:'full'}).format(d);$('hello').textContent=name?name+' عزیزم، هر روز یک گام به موفقیت نزدیک‌تر شو!':'عزیزم، روز خوبی داشته باشی!';$('subtitle').textContent=name?'همراه '+name+' در مسیر موفقیت':'همراه برنامه روزانه تو';$('holidayPrompt').textContent=(name||'عزیزم')+' عزیزم، امروز قبل از شروع برنامه چقدر می‌خواهی استراحت کنی؟'}
