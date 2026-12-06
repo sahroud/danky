@@ -3,7 +3,7 @@ import { TextToSpeech } from '@capacitor-community/text-to-speech';
 
 const PREFIX_MIN = 21000;
 const PREFIX_MAX = 21999;
-const CHANNEL_ID = 'sahroud-gam-be-gam-sound-v4';
+const CHANNEL_ID = 'sahroud-gam-be-gam-sound-v5';
 let lastSignature = '';
 let syncing = false;
 
@@ -68,9 +68,9 @@ async function ensureChannel() {
   try {
     await LocalNotifications.createChannel({
       id: CHANNEL_ID,
-      name: 'زنگ پایان فعالیت‌ها',
+      name: 'زنگ برنامه - نسخه جدید',
       description: 'صدای یادآور پایان مطالعه و استراحت و فعالیت‌های برنامه',
-      importance: 5,
+      importance: 4,
       visibility: 1,
       sound: 'notification.wav',
       vibration: true
@@ -155,7 +155,7 @@ async function testNotificationSound() {
       notifications: [{
         id: 22999,
         title: 'آزمایش صدای زنگ',
-        body: 'اگر صدای زنگ شنیده شد، اعلان صوتی گوشی فعال است.',
+        body: 'این اعلان باید با صدای دو نت زنگ پخش شود.',
         schedule: { at: new Date(Date.now() + 3000), allowWhileIdle: true },
         channelId: CHANNEL_ID,
         sound: 'notification.wav'
