@@ -109,14 +109,14 @@ async function scheduleToday(force = false) {
       await LocalNotifications.schedule({ notifications });
     }
     lastSignature = signature;
-    const status = document.getElementById('feedback');
+    const status = document.getElementById('voiceTestStatus') || document.getElementById('feedback');
     if (status) {
       status.textContent = 'یادآورهای گوشی برای ' + tasks.length + ' زمان آینده تنظیم شد.';
       status.classList.remove('hidden');
     }
   } catch (error) {
     console.error('Could not schedule local notifications:', error);
-    const status = document.getElementById('feedback');
+    const status = document.getElementById('voiceTestStatus') || document.getElementById('feedback');
     if (status) {
       status.textContent = 'تنظیم زنگ گوشی ناموفق بود: ' + (error?.message || error);
       status.classList.remove('hidden');
@@ -134,7 +134,7 @@ async function requestAndSchedule() {
       lastSignature = '';
       await scheduleToday(true);
     } else {
-      const status = document.getElementById('feedback');
+      const status = document.getElementById('voiceTestStatus') || document.getElementById('feedback');
       if (status) {
         status.textContent = 'مجوز اعلان داده نشد؛ از تنظیمات گوشی مجوز اعلان برنامه را فعال کن.';
         status.classList.remove('hidden');
@@ -161,13 +161,13 @@ async function testNotificationSound() {
         sound: 'notification.wav'
       }]
     });
-    const status = document.getElementById('feedback');
+    const status = document.getElementById('voiceTestStatus') || document.getElementById('feedback');
     if (status) {
       status.textContent = 'سه ثانیه دیگر زنگ آزمایشی پخش می‌شود؛ صدای اعلان گوشی را بررسی کن.';
       status.classList.remove('hidden');
     }
   } catch (error) {
-    const status = document.getElementById('feedback');
+    const status = document.getElementById('voiceTestStatus') || document.getElementById('feedback');
     if (status) {
       status.textContent = 'آزمایش زنگ ناموفق بود: ' + (error?.message || error);
       status.classList.remove('hidden');
@@ -176,7 +176,7 @@ async function testNotificationSound() {
 }
 
 async function speakPersian(text) {
-  const status = document.getElementById('feedback');
+  const status = document.getElementById('voiceTestStatus') || document.getElementById('feedback');
   const show = message => {
     if (status) {
       status.textContent = message;
