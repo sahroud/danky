@@ -31,8 +31,9 @@
 <dialog id="first"><h2>به گام‌به‌گام تا موفقیت خوش آمدی 🌱</h2><p>نام دانش‌آموز را برای شخصی‌سازی پیام‌ها وارد کن.</p><label>نام دانش‌آموز</label><input id="studentName" maxlength="35" placeholder="مثلاً علی"><div class="actions"><button id="saveName">شروع</button></div></dialog>
 <script>
 const $=id=>document.getElementById(id),key='sahroud_gts_',read=(k,d)=>{try{return JSON.parse(localStorage.getItem(key+k))??d}catch{return d}},write=(k,v)=>localStorage.setItem(key+k,JSON.stringify(v));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 let name=read('name',''),records=read('records',[]),audit=read('audit',[]),pin=read('pin','1405'),manager=false,current=null,day=read('day_'+today(),{}),activeDate=today(),alerts=new Set();
-const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')},fa=n=>String(n).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]),mins=t=>{if(!t)return null;let [h,m]=t.split(':').map(Number);return h*60+m},time=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0'),duration=m=>fa(Math.floor(m/60))+' ساعت و '+fa(m%60)+' دقیقه';
+const fa=n=>String(n).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]),mins=t=>{if(!t)return null;let [h,m]=t.split(':').map(Number);return h*60+m},time=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0'),duration=m=>fa(Math.floor(m/60))+' ساعت و '+fa(m%60)+' دقیقه';
 function selectFill(id,max){for(let i=0;i<=max;i++){let o=document.createElement('option');o.value=i;o.textContent=fa(String(i).padStart(2,'0'));$(id).append(o)}}selectFill('restH',14);selectFill('restM',59);selectFill('personalH',8);selectFill('personalM',59);
 $('restH').onchange=()=>{let max=+$('restH').value===14?30:59;[...$('restM').options].forEach(o=>o.disabled=+o.value>max);if(+$('restM').value>max)$('restM').value=max};
 function speak(s){if('speechSynthesis'in window){speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(s);u.lang='fa-IR';u.rate=.92;speechSynthesis.speak(u)}}
