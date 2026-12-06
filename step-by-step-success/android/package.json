@@ -4,7 +4,7 @@
   "private": true,
   "description": "Android wrapper build for SAHROUD Gam-be-Gam",
   "scripts": {
-    "copyweb": "mkdir -p www && cp -R ../step-by-step-success/. www/",
+    "copyweb": "mkdir -p www && cp ../index.html ../manifest.webmanifest ../sw.js ../icon.svg www/",
     "sync": "npm run copyweb && cap sync android"
   },
   "dependencies": {
