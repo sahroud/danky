@@ -81,9 +81,7 @@ async function scheduleToday(force = false) {
         title: 'گام‌به‌گام تا موفقیت',
         body: 'زمان ' + label + ' رسیده است.',
         schedule: { at },
-        channelId: CHANNEL_ID,
-        smallIcon: 'ic_stat_icon_config_sample',
-        actionTypeId: ''
+        channelId: CHANNEL_ID
       }));
       await LocalNotifications.schedule({ notifications });
     }
