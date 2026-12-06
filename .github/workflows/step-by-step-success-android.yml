@@ -51,32 +51,34 @@ jobs:
           python - <<'PY'
           import math, struct, wave
           from pathlib import Path
-          path = Path('android/app/src/main/res/raw/notification.wav')
           rate = 44100
-          frames = []
-          for i in range(rate):
-              t = i / rate
-              if t < 0.28:
-                  freq, local = 880, t
-              elif 0.40 <= t < 0.78:
-                  freq, local = 1046.5, t - 0.40
-              else:
-                  freq, local = 0, 0
-              envelope = min(1.0, local / 0.025, max(0.0, (0.28 if t < 0.28 else 0.38) - local) / 0.035) if freq else 0.0
-              sample = int(11000 * envelope * math.sin(2 * math.pi * freq * t)) if freq else 0
-              frames.append(struct.pack('<h', sample))
-          with wave.open(str(path), 'wb') as wav:
-              wav.setnchannels(1)
-              wav.setsampwidth(2)
-              wav.setframerate(rate)
-              wav.writeframes(b''.join(frames))
-          print(f'Created Android alert sound: {path}')
+          notes = [(659.25, .16), (783.99, .16), (987.77, .16), (1174.66, .30)]
+          samples = []
+          for frequency, duration in notes:
+              count = int(rate * duration)
+              for i in range(count):
+                  t = i / rate
+                  fade = min(1.0, t / .018, max(0.0, (duration - t) / .045))
+                  tone = math.sin(2 * math.pi * frequency * t) + .18 * math.sin(4 * math.pi * frequency * t)
+                  samples.append(tone * fade)
+              samples.extend([0.0] * int(rate * .025))
+          peak = max(abs(x) for x in samples) or 1.0
+          for level in (25, 50, 75, 100):
+              path = Path(f'android/app/src/main/res/raw/notification_{level}.wav')
+              amplitude = .72 * level / 100
+              with wave.open(str(path), 'wb') as wav:
+                  wav.setnchannels(1)
+                  wav.setsampwidth(2)
+                  wav.setframerate(rate)
+                  frames = (struct.pack('<h', int(max(-1, min(1, x / peak * amplitude)) * 32767)) for x in samples)
+                  wav.writeframes(b''.join(frames))
+              print(f'Created {level}% motivational alert: {path}')
           PY
           npx esbuild android-bridge.js --bundle --platform=browser --format=iife --outfile=www/android-bridge.bundle.js
           python -c "from pathlib import Path; p=Path('www/index.html'); s=p.read_text(encoding='utf-8'); marker='</body>'; assert marker in s; p.write_text(s.replace(marker, '<script src=\"./android-bridge.bundle.js\"></script>'+marker, 1), encoding='utf-8')"
           npx cap sync android
 
-      - name: Set Android version 1.2.5
+      - name: Set Android version 1.2.6
         working-directory: step-by-step-success/android/android
         run: |
           python - <<'PY'
@@ -90,9 +92,9 @@ jobs:
                   stripped = line.strip()
                   indent = line[:len(line) - len(line.lstrip())]
                   if stripped.startswith('versionCode'):
-                      lines[i] = indent + ('versionCode = 8' if kotlin else 'versionCode 8')
+                      lines[i] = indent + ('versionCode = 9' if kotlin else 'versionCode 9')
                   elif stripped.startswith('versionName'):
-                      lines[i] = indent + ('versionName = "1.2.5"' if kotlin else "versionName '1.2.5'")
+                      lines[i] = indent + ('versionName = "1.2.6"' if kotlin else "versionName '1.2.6'")
               p.write_text('\n'.join(lines) + '\n')
               break
           PY
@@ -130,7 +132,7 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/SAHROUD-GamBeGam-v1.2.5.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/SAHROUD-GamBeGam-v1.2.6.apk
 
       - name: Build diagnostic debug APK (not for updating installed app)
         if: ${{ env.ANDROID_KEYSTORE_BASE64 == '' || env.ANDROID_KEYSTORE_PASSWORD == '' || env.ANDROID_KEY_ALIAS == '' || env.ANDROID_KEY_PASSWORD == '' }}
@@ -139,12 +141,12 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/SAHROUD-GamBeGam-v1.2.5-DEBUG-ONLY.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/SAHROUD-GamBeGam-v1.2.6-DEBUG-ONLY.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SAHROUD-GamBeGam-v1.2.5-APK
+          name: SAHROUD-GamBeGam-v1.2.6-APK
           path: step-by-step-success/android/android/dist/*.apk
           if-no-files-found: error
           retention-days: 30
@@ -153,11 +155,11 @@ jobs:
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != '' }}
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: gam-be-gam-v1.2.5
-          name: SAHROUD گام‌به‌گام تا موفقیت نسخه ۱.۲.۴
+          tag_name: gam-be-gam-v1.2.6
+          name: SAHROUD گام‌به‌گام تا موفقیت نسخه ۱.۲.۶
           body: |
-            نسخه ۱.۲.۴ با امضای ثابت SAHROUD.
+            نسخه ۱.۲.۶ با امضای ثابت SAHROUD.
             برای نصب به‌روزرسانی روی نسخه قبلی، کلید امضای این نسخه و نسخه‌های آینده یکسان است.
-          files: step-by-step-success/android/android/dist/SAHROUD-GamBeGam-v1.2.5.apk
+          files: step-by-step-success/android/android/dist/SAHROUD-GamBeGam-v1.2.6.apk
           fail_on_unmatched_files: true
           make_latest: true

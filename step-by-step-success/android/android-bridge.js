@@ -1,9 +1,7 @@
 import { LocalNotifications } from '@capacitor/local-notifications';
-import { TextToSpeech } from '@capacitor-community/text-to-speech';
 
 const PREFIX_MIN = 21000;
 const PREFIX_MAX = 21999;
-const CHANNEL_ID = 'sahroud-gam-be-gam-sound-v5';
 let lastSignature = '';
 let syncing = false;
 
@@ -64,21 +62,8 @@ function stableId(label, at) {
   return PREFIX_MIN + (Math.abs(hash >>> 0) % (PREFIX_MAX - PREFIX_MIN + 1));
 }
 
-async function ensureChannel() {
-  try {
-    await LocalNotifications.createChannel({
-      id: CHANNEL_ID,
-      name: 'زنگ برنامه - نسخه جدید',
-      description: 'صدای یادآور پایان مطالعه و استراحت و فعالیت‌های برنامه',
-      importance: 4,
-      visibility: 1,
-      sound: 'notification.wav',
-      vibration: true
-    });
-  } catch (error) {
-    console.warn('Notification channel setup:', error);
-  }
-}
+function getAlertVolume(){try{const v=Number(JSON.parse(localStorage.getItem('sahroud_gts_alertVolume')||'75'));return [0,25,50,75,100].reduce((best,n)=>Math.abs(n-v)<Math.abs(best-v)?n:best,75)}catch{return 75}}
+async function ensureChannel(volume=getAlertVolume()){const level=Math.max(0,Math.min(100,Number(volume)||0));const channelId='sahroud-gam-be-gam-v6-'+level;try{await LocalNotifications.createChannel({id:channelId,name:'زنگ انگیزشی '+level+' درصد',description:'صدای اختصاصی یادآورهای برنامه با بلندی انتخاب‌شده',importance:level===0?3:4,visibility:1,...(level>0?{sound:'notification_'+level+'.wav'}:{}),vibration:true})}catch(error){console.warn('Notification channel setup:',error)}return channelId}
 
 async function scheduleToday(force = false) {
   if (!isAndroid() || syncing) return;
@@ -89,7 +74,8 @@ async function scheduleToday(force = false) {
   try {
     const permission = await LocalNotifications.checkPermissions();
     if (permission.display !== 'granted') return;
-    await ensureChannel();
+    const volume = getAlertVolume();
+    const channelId = await ensureChannel(volume);
     const pending = await LocalNotifications.getPending();
     const owned = (pending.notifications || []).filter(n =>
       n.id >= PREFIX_MIN && n.id <= PREFIX_MAX
@@ -103,20 +89,19 @@ async function scheduleToday(force = false) {
         title: 'گام‌به‌گام تا موفقیت',
         body: 'زمان ' + label + ' رسیده است.',
         schedule: { at, allowWhileIdle: true },
-        channelId: CHANNEL_ID,
-        sound: 'notification.wav'
+        channelId,
       }));
       await LocalNotifications.schedule({ notifications });
     }
     lastSignature = signature;
-    const status = document.getElementById('voiceTestStatus') || document.getElementById('feedback');
+    const status = document.getElementById('appNotice') || document.getElementById('feedback');
     if (status) {
       status.textContent = 'یادآورهای گوشی برای ' + tasks.length + ' زمان آینده تنظیم شد.';
       status.classList.remove('hidden');
     }
   } catch (error) {
     console.error('Could not schedule local notifications:', error);
-    const status = document.getElementById('voiceTestStatus') || document.getElementById('feedback');
+    const status = document.getElementById('appNotice') || document.getElementById('feedback');
     if (status) {
       status.textContent = 'تنظیم زنگ گوشی ناموفق بود: ' + (error?.message || error);
       status.classList.remove('hidden');
@@ -134,7 +119,7 @@ async function requestAndSchedule() {
       lastSignature = '';
       await scheduleToday(true);
     } else {
-      const status = document.getElementById('voiceTestStatus') || document.getElementById('feedback');
+      const status = document.getElementById('appNotice') || document.getElementById('feedback');
       if (status) {
         status.textContent = 'مجوز اعلان داده نشد؛ از تنظیمات گوشی مجوز اعلان برنامه را فعال کن.';
         status.classList.remove('hidden');
@@ -150,117 +135,30 @@ async function testNotificationSound() {
   try {
     const permission = await LocalNotifications.requestPermissions();
     if (permission.display !== 'granted') throw new Error('مجوز اعلان فعال نیست.');
-    await ensureChannel();
+    const volume = getAlertVolume();
+    const channelId = await ensureChannel(volume);
     await LocalNotifications.schedule({
       notifications: [{
         id: 22999,
         title: 'آزمایش صدای زنگ',
         body: 'این اعلان باید با صدای دو نت زنگ پخش شود.',
         schedule: { at: new Date(Date.now() + 3000), allowWhileIdle: true },
-        channelId: CHANNEL_ID,
-        sound: 'notification.wav'
+        channelId,
       }]
     });
-    const status = document.getElementById('voiceTestStatus') || document.getElementById('feedback');
+    const status = document.getElementById('appNotice') || document.getElementById('feedback');
     if (status) {
       status.textContent = 'سه ثانیه دیگر زنگ آزمایشی پخش می‌شود؛ صدای اعلان گوشی را بررسی کن.';
       status.classList.remove('hidden');
     }
   } catch (error) {
-    const status = document.getElementById('voiceTestStatus') || document.getElementById('feedback');
+    const status = document.getElementById('appNotice') || document.getElementById('feedback');
     if (status) {
       status.textContent = 'آزمایش زنگ ناموفق بود: ' + (error?.message || error);
       status.classList.remove('hidden');
     }
   }
 }
-
-async function speakPersian(text) {
-  const status = document.getElementById('voiceTestStatus') || document.getElementById('feedback');
-  const show = message => {
-    if (status) {
-      status.textContent = message;
-      status.classList.remove('hidden');
-    }
-  };
-  try {
-    const supported = await TextToSpeech.getSupportedLanguages();
-    const languages = Array.isArray(supported?.languages) ? supported.languages : [];
-    const candidates = ['fa-IR', 'fa'];
-    let persian = candidates.find(wanted =>
-      languages.some(lang => lang.toLowerCase() === wanted.toLowerCase())
-    );
-    if (!persian) {
-      const voicesResult = await TextToSpeech.getSupportedVoices().catch(() => ({ voices: [] }));
-      const voices = Array.isArray(voicesResult?.voices) ? voicesResult.voices : [];
-      const faVoice = voices.find(v => /^fa([-_]|$)/i.test(v?.lang || ''));
-      if (faVoice?.lang) persian = faVoice.lang;
-    }
-    if (!persian) {
-      show('موتور گفتار گوشی صدای فارسی را در دسترس ندارد. صفحه نصب/تنظیم موتور گفتار باز می‌شود؛ صدای فارسی را نصب کنید و دوباره آزمایش کنید.');
-      try { await TextToSpeech.openInstall(); } catch (installError) {
-        console.warn('TTS install screen unavailable:', installError);
-      }
-      return false;
-    }
-    const voicesResult = await TextToSpeech.getSupportedVoices().catch(() => ({ voices: [] }));
-    const voices = Array.isArray(voicesResult?.voices) ? voicesResult.voices : [];
-    const voiceIndex = voices.findIndex(v =>
-      String(v?.lang || '').toLowerCase() === persian.toLowerCase()
-    );
-    await TextToSpeech.stop();
-    await TextToSpeech.speak({
-      text,
-      lang: persian,
-      ...(voiceIndex >= 0 ? { voice: voiceIndex } : {}),
-      rate: 0.88,
-      pitch: 1.0,
-      volume: 1.0,
-      queueStrategy: 0
-    });
-    show('درخواست گفتار فارسی به موتور گوشی ارسال شد (' + persian + '). اگر صدا شنیده نمی‌شود، موتور گفتار فارسی باید در تنظیمات گوشی نصب یا فعال شود.');
-    return true;
-  } catch (error) {
-    console.error('Native Persian TTS failed:', error);
-    show('پخش گفتار فارسی ناموفق بود. موتور تبدیل متن به گفتار اندروید را بررسی کنید. جزئیات: ' + (error?.message || error));
-    return false;
-  }
-}
-
-
-async function speakEnglish(text) {
-  const status = document.getElementById('voiceTestStatus') || document.getElementById('feedback');
-  const show = message => {
-    if (status) { status.textContent = message; status.classList.remove('hidden'); }
-  };
-  try {
-    const supported = await TextToSpeech.getSupportedLanguages();
-    const languages = Array.isArray(supported?.languages) ? supported.languages : [];
-    const english = ['en-US', 'en-GB', 'en'].find(wanted =>
-      languages.some(lang => String(lang).toLowerCase() === wanted.toLowerCase())
-    ) || languages.find(lang => /^en([-_]|$)/i.test(String(lang))) || 'en-US';
-    const voicesResult = await TextToSpeech.getSupportedVoices().catch(() => ({ voices: [] }));
-    const voices = Array.isArray(voicesResult?.voices) ? voicesResult.voices : [];
-    const voiceIndex = voices.findIndex(v =>
-      String(v?.lang || '').toLowerCase() === String(english).toLowerCase()
-    );
-    await TextToSpeech.stop();
-    show('English voice selected (' + english + '); starting playback…');
-    await TextToSpeech.speak({
-      text, lang: english,
-      ...(voiceIndex >= 0 ? { voice: voiceIndex } : {}),
-      rate: 0.9, pitch: 1.0, volume: 1.0, queueStrategy: 0
-    });
-    show('English speech request completed (' + english + '). Did you hear the sentence?');
-    return true;
-  } catch (error) {
-    console.error('Native English TTS failed:', error);
-    show('English speech failed: ' + (error?.message || error));
-    return false;
-  }
-}
-
-window.SAHROUD_TTS = { speak: speakPersian, speakEnglish };
 
 function start() {
   if (!isAndroid()) return;
@@ -283,6 +181,7 @@ function start() {
     });
   }
   window.addEventListener('sahroud:phase-changed', () => scheduleToday(true));
+  window.addEventListener('sahroud:alert-volume-changed', () => { lastSignature = ''; scheduleToday(true); });
   scheduleToday(true);
   setInterval(() => scheduleToday(), 30000);
   document.addEventListener('visibilitychange', () => {
