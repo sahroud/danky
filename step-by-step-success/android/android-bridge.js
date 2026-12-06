@@ -176,41 +176,53 @@ async function testNotificationSound() {
 }
 
 async function speakPersian(text) {
+  const status = document.getElementById('feedback');
+  const show = message => {
+    if (status) {
+      status.textContent = message;
+      status.classList.remove('hidden');
+    }
+  };
   try {
     const supported = await TextToSpeech.getSupportedLanguages();
     const languages = Array.isArray(supported?.languages) ? supported.languages : [];
-    const persian = languages.find(lang => /^fa[-_]IR$/i.test(lang)) ||
-      languages.find(lang => /^fa([-_]|$)/i.test(lang));
+    const candidates = ['fa-IR', 'fa'];
+    let persian = candidates.find(wanted =>
+      languages.some(lang => lang.toLowerCase() === wanted.toLowerCase())
+    );
     if (!persian) {
-      const status = document.getElementById('feedback');
-      if (status) {
-        status.textContent = 'در فهرست زبان‌های موتور گفتار گوشی، فارسی پیدا نشد. در تنظیمات Android بخش تبدیل متن به گفتار، صدای فارسی را نصب و دوباره آزمایش کن.';
-        status.classList.remove('hidden');
+      const voicesResult = await TextToSpeech.getSupportedVoices().catch(() => ({ voices: [] }));
+      const voices = Array.isArray(voicesResult?.voices) ? voicesResult.voices : [];
+      const faVoice = voices.find(v => /^fa([-_]|$)/i.test(v?.lang || ''));
+      if (faVoice?.lang) persian = faVoice.lang;
+    }
+    if (!persian) {
+      show('موتور گفتار گوشی صدای فارسی را در دسترس ندارد. صفحه نصب/تنظیم موتور گفتار باز می‌شود؛ صدای فارسی را نصب کنید و دوباره آزمایش کنید.');
+      try { await TextToSpeech.openInstall(); } catch (installError) {
+        console.warn('TTS install screen unavailable:', installError);
       }
       return false;
     }
+    const voicesResult = await TextToSpeech.getSupportedVoices().catch(() => ({ voices: [] }));
+    const voices = Array.isArray(voicesResult?.voices) ? voicesResult.voices : [];
+    const voiceIndex = voices.findIndex(v =>
+      String(v?.lang || '').toLowerCase() === persian.toLowerCase()
+    );
     await TextToSpeech.stop();
     await TextToSpeech.speak({
       text,
       lang: persian,
-      rate: 0.9,
+      ...(voiceIndex >= 0 ? { voice: voiceIndex } : {}),
+      rate: 0.88,
       pitch: 1.0,
       volume: 1.0,
       queueStrategy: 0
     });
-    const status = document.getElementById('feedback');
-    if (status) {
-      status.textContent = 'پیام صوتی فارسی با زبان ' + persian + ' در حال پخش است.';
-      status.classList.remove('hidden');
-    }
+    show('درخواست گفتار فارسی به موتور گوشی ارسال شد (' + persian + '). اگر صدا شنیده نمی‌شود، موتور گفتار فارسی باید در تنظیمات گوشی نصب یا فعال شود.');
     return true;
   } catch (error) {
     console.error('Native Persian TTS failed:', error);
-    const status = document.getElementById('feedback');
-    if (status) {
-      status.textContent = 'پخش گفتار فارسی ناموفق بود. موتور تبدیل متن به گفتار اندروید و نصب صدای فارسی را بررسی کن. جزئیات: ' + (error?.message || error);
-      status.classList.remove('hidden');
-    }
+    show('پخش گفتار فارسی ناموفق بود. موتور تبدیل متن به گفتار اندروید را بررسی کنید. جزئیات: ' + (error?.message || error));
     return false;
   }
 }
