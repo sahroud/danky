@@ -37,6 +37,7 @@ const fa=n=>String(n).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]),mins=t=>{if(!t
 function selectFill(id,max){for(let i=0;i<=max;i++){let o=document.createElement('option');o.value=i;o.textContent=fa(String(i).padStart(2,'0'));$(id).append(o)}}selectFill('restH',14);selectFill('restM',59);selectFill('personalH',8);selectFill('personalM',59);
 $('restH').onchange=()=>{let max=+$('restH').value===14?30:59;[...$('restM').options].forEach(o=>o.disabled=+o.value>max);if(+$('restM').value>max)$('restM').value=max};
 function speak(s){
+ if(window.Capacitor?.isNativePlatform?.()&&window.SAHROUD_TTS?.speak){window.SAHROUD_TTS.speak(s);return true}
  if(!('speechSynthesis'in window)||!('SpeechSynthesisUtterance'in window)){
   say('قابلیت گفتار در این گوشی در دسترس نیست. موتور تبدیل متن به گفتار اندروید را بررسی کن.');return false
  }
