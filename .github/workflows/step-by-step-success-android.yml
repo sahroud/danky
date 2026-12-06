@@ -85,7 +85,7 @@ jobs:
                       lines[i] = indent + ('versionCode = 2' if kotlin else 'versionCode 2')
                   elif stripped.startswith('versionName'):
                       lines[i] = indent + ('versionName = "1.1.0"' if kotlin else "versionName '1.1.0'")
-              p.write_text('\\n'.join(lines) + '\\n')
+              p.write_text('\n'.join(lines) + '\n')
               break
           PY
 
