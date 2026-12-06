@@ -10,7 +10,7 @@ on:
       - '.github/workflows/step-by-step-success-android.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-debug-apk:
@@ -68,16 +68,51 @@ jobs:
           python -c "from pathlib import Path; p=Path('www/index.html'); s=p.read_text(encoding='utf-8'); marker='</body>'; assert marker in s; p.write_text(s.replace(marker, '<script src=\"./android-bridge.bundle.js\"></script>'+marker, 1), encoding='utf-8')"
           npx cap sync android
 
-      - name: Build debug APK
+      - name: Set Android version and prepare versioned APK filename
+        working-directory: step-by-step-success/android/android
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p = Path('app/build.gradle')
+          if p.exists():
+              s = p.read_text()
+              import re
+              s = re.sub(r'versionCode\\s+\\d+', 'versionCode 2', s, count=1)
+              s = re.sub(r'versionName\\s+["\\'][^"\\']*["\\']', "versionName '1.1.0'", s, count=1)
+              p.write_text(s)
+          else:
+              p = Path('app/build.gradle.kts')
+              if p.exists():
+                  s = p.read_text()
+                  s = re.sub(r'versionCode\\s*=\\s*\\d+', 'versionCode = 2', s, count=1)
+                  s = re.sub(r'versionName\\s*=\\s*["\\'][^"\\']*["\\']', 'versionName = "1.1.0"', s, count=1)
+                  p.write_text(s)
+          PY
+
+      - name: Build Android APK
         working-directory: step-by-step-success/android/android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/SAHROUD-GamBeGam-v1.1.0.apk
 
-      - name: Upload APK
+      - name: Upload versioned APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: sahroud-gam-be-gam-debug-apk
-          path: step-by-step-success/android/android/app/build/outputs/apk/debug/app-debug.apk
+          name: SAHROUD-GamBeGam-v1.1.0-APK
+          path: step-by-step-success/android/android/dist/SAHROUD-GamBeGam-v1.1.0.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
+
+      - name: Publish direct APK download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: gam-be-gam-v1.1.0
+          name: SAHROUD گام‌به‌گام تا موفقیت نسخه ۱.۱.۰
+          body: |
+            نسخه ۱.۱.۰ برنامه گام‌به‌گام تا موفقیت.
+            برای نصب روی نسخه قبلی، ابتدا از اطلاعات برنامه پشتیبان JSON بگیرید.
+          files: step-by-step-success/android/android/dist/SAHROUD-GamBeGam-v1.1.0.apk
+          fail_on_unmatched_files: true
+          make_latest: true
