@@ -156,9 +156,9 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: gam-be-gam-v1.2.7
-          name: SAHROUD گام‌به‌گام تا موفقیت نسخه ۱.۲.۶
+          name: SAHROUD گام‌به‌گام تا موفقیت نسخه ۱.۲.۷
           body: |
-            نسخه ۱.۲.۶ با امضای ثابت SAHROUD.
+            نسخه ۱.۲.۷ با امضای ثابت SAHROUD.
             برای نصب به‌روزرسانی روی نسخه قبلی، کلید امضای این نسخه و نسخه‌های آینده یکسان است.
           files: step-by-step-success/android/android/dist/SAHROUD-GamBeGam-v1.2.7.apk
           fail_on_unmatched_files: true
