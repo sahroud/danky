@@ -40,7 +40,7 @@ jobs:
         working-directory: step-by-step-success/android
         run: |
           mkdir -p www
-          cp -R ../. www/
+          cp ../index.html ../manifest.webmanifest ../sw.js ../icon.svg www/
           npx cap add android
           npx cap sync android
 
