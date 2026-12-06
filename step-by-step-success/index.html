@@ -49,7 +49,7 @@ function buildSchedule(){
  else if(day.school==='no'&&day.wake){const rest=(day.restH||0)*60+(day.restM||0);add('پایان استراحت انتخابی',mins(day.wake)+rest)}
  let anchor=day.school==='yes'&&day.returned?mins(day.returned)+delay:(day.school==='no'&&day.wake?mins(day.wake)+(day.restH||0)*60+(day.restM||0):null);
  if(anchor!==null&&personal>0){add('شروع کارهای شخصی',anchor,'personal-start');add('پایان کارهای شخصی',anchor+personal,'personal-end');anchor+=personal}
- if(day.study){let t=mins(day.study);add('شروع نوبت مطالعه ۱',t,'study-start');let stop=mins($('dinner').value);for(let i=0;i<8;i++){let end=t+studyLen;if(stop!==null&&end>=stop)break;add('پایان نوبت مطالعه '+(i+1),end,'study-end');add('شروع استراحت '+(i+1),end,'break-start');t=end+breakLen;if(stop!==null&&t>=stop)break;add('پایان استراحت '+(i+1),t,'break-end');if(i<7)add('شروع نوبت مطالعه '+(i+2),t,'study-start');}}
+ if(day.study){let t=mins(day.study),stop=mins($('dinner').value);if(stop===null||t+studyLen<stop)add('شروع نوبت مطالعه ۱',t,'study-start');else t=null;for(let i=0;i<8&&t!==null;i++){let end=t+studyLen;if(stop!==null&&end>=stop)break;add('پایان نوبت مطالعه '+(i+1),end,'study-end');add('شروع استراحت '+(i+1),end,'break-start');t=end+breakLen;if(stop!==null&&t>=stop)break;add('پایان استراحت '+(i+1),t,'break-end');if(i<7)add('شروع نوبت مطالعه '+(i+2),t,'study-start');}}
  add('شام',mins($('dinner').value));add('خواب شبانه',mins($('bed').value));
  return a.sort((x,y)=>x.t-y.t);
 }
