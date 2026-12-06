@@ -76,7 +76,7 @@ jobs:
           python -c "from pathlib import Path; p=Path('www/index.html'); s=p.read_text(encoding='utf-8'); marker='</body>'; assert marker in s; p.write_text(s.replace(marker, '<script src=\"./android-bridge.bundle.js\"></script>'+marker, 1), encoding='utf-8')"
           npx cap sync android
 
-      - name: Set Android version 1.2.2
+      - name: Set Android version 1.2.3
         working-directory: step-by-step-success/android/android
         run: |
           python - <<'PY'
@@ -90,9 +90,9 @@ jobs:
                   stripped = line.strip()
                   indent = line[:len(line) - len(line.lstrip())]
                   if stripped.startswith('versionCode'):
-                      lines[i] = indent + ('versionCode = 5' if kotlin else 'versionCode 5')
+                      lines[i] = indent + ('versionCode = 6' if kotlin else 'versionCode 6')
                   elif stripped.startswith('versionName'):
-                      lines[i] = indent + ('versionName = "1.2.2"' if kotlin else "versionName '1.2.2'")
+                      lines[i] = indent + ('versionName = "1.2.3"' if kotlin else "versionName '1.2.3'")
               p.write_text('\n'.join(lines) + '\n')
               break
           PY
@@ -130,7 +130,7 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/SAHROUD-GamBeGam-v1.2.2.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/SAHROUD-GamBeGam-v1.2.3.apk
 
       - name: Build diagnostic debug APK (not for updating installed app)
         if: ${{ env.ANDROID_KEYSTORE_BASE64 == '' || env.ANDROID_KEYSTORE_PASSWORD == '' || env.ANDROID_KEY_ALIAS == '' || env.ANDROID_KEY_PASSWORD == '' }}
@@ -139,12 +139,12 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/SAHROUD-GamBeGam-v1.2.2-DEBUG-ONLY.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/SAHROUD-GamBeGam-v1.2.3-DEBUG-ONLY.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SAHROUD-GamBeGam-v1.2.2-APK
+          name: SAHROUD-GamBeGam-v1.2.3-APK
           path: step-by-step-success/android/android/dist/*.apk
           if-no-files-found: error
           retention-days: 30
@@ -153,11 +153,11 @@ jobs:
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != '' }}
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: gam-be-gam-v1.2.2
+          tag_name: gam-be-gam-v1.2.3
           name: SAHROUD گام‌به‌گام تا موفقیت نسخه ۱.۲.۱
           body: |
             نسخه ۱.۲.۱ با امضای ثابت SAHROUD.
             برای نصب به‌روزرسانی روی نسخه قبلی، کلید امضای این نسخه و نسخه‌های آینده یکسان است.
-          files: step-by-step-success/android/android/dist/SAHROUD-GamBeGam-v1.2.2.apk
+          files: step-by-step-success/android/android/dist/SAHROUD-GamBeGam-v1.2.3.apk
           fail_on_unmatched_files: true
           make_latest: true
