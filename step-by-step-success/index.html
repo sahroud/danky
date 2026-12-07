@@ -133,6 +133,7 @@ $('chooseWakeAudioFile').onclick=async()=>{if(window.Capacitor?.isNativePlatform
 $('wakeAlarmAudioFile').onchange=()=>{const file=$('wakeAlarmAudioFile').files?.[0];if(!file)return;if(file.size>2*1024*1024){say('برای نگهداری زنگ در نسخه وب، فایل باید حداکثر ۲ مگابایت باشد.');return}const reader=new FileReader();reader.onload=()=>{wakeAudioUrl=String(reader.result||'');selectedWakeAlarm={mode:'web-file',title:file.name,uri:wakeAudioUrl};write('wakeAlarmSound',selectedWakeAlarm);showSelectedWakeAlarm();say('زنگ بیدارباش انتخاب و در همین مرورگر ذخیره شد. در نسخه وب فقط هنگام باز بودن صفحه قابل پخش است.')};reader.onerror=()=>say('خواندن فایل ممکن نشد؛ زنگ پیش‌فرض بیدارباش فعال می‌ماند.');reader.readAsDataURL(file)};
 $('testWakeAlarm').onclick=()=>{startWakeAlarm(true);say('آزمایش زنگ بیدارباش؛ برای پایان آزمایش، زنگ را قطع کن.')};
 $('stopWakeAlarm').onclick=stopWakeAlarm;
+window.addEventListener('sahroud:wake-notification-stop',stopWakeAlarm);
 
 let selectedAlarm=read('alarmSound',{mode:'default',title:'زنگ پیش‌فرض برنامه',uri:''}),webAudioUrl='';
 function showSelectedAlarm(){const el=$('selectedAlarmLabel');if(el)el.textContent='صدای انتخاب‌شده: '+(selectedAlarm?.title||'زنگ پیش‌فرض برنامه')}
