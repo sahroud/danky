@@ -290,7 +290,7 @@ KOTLIN
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SAHROUD-GamBeGam-v1.2.11-APK
+          name: SAHROUD-GamBeGam-v1.3.0-APK
           path: step-by-step-success/android/android/dist/*.apk
           if-no-files-found: error
           retention-days: 30
@@ -302,8 +302,8 @@ KOTLIN
           tag_name: gam-be-gam-v1.3.0
           name: SAHROUD گام‌به‌گام تا موفقیت نسخه ۱.۳.۰
           body: |
-            نسخه ۱.۲.۹ با امضای ثابت SAHROUD.
+            نسخه ۱.۳.۰ با امضای ثابت SAHROUD.
             برای نصب به‌روزرسانی روی نسخه قبلی، کلید امضای این نسخه و نسخه‌های آینده یکسان است.
-          files: step-by-step-success/android/android/dist/SAHROUD-GamBeGam-v1.2.11.apk
+          files: step-by-step-success/android/android/dist/SAHROUD-GamBeGam-v1.3.0.apk
           fail_on_unmatched_files: true
           make_latest: true
