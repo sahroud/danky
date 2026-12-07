@@ -1,4 +1,5 @@
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { App } from '@capacitor/app';
 
 const PREFIX_MIN = 21000;
 const PREFIX_MAX = 21999;
@@ -162,6 +163,10 @@ async function testNotificationSound() {
 
 function start() {
   if (!isAndroid()) return;
+  window.addEventListener('sahroud:exit-app', async () => {
+    try { await App.exitApp(); }
+    catch (error) { console.error('Could not close the app:', error); }
+  });
   document.getElementById('notify')?.addEventListener('click', () => {
     setTimeout(requestAndSchedule, 0);
   });
