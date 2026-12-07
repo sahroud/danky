@@ -70,7 +70,7 @@ function stableId(label, at) {
 }
 
 function getAlertVolume(){try{const v=Number(JSON.parse(localStorage.getItem('sahroud_gts_alertVolume')||'75'));return [0,25,50,75,100].reduce((best,n)=>Math.abs(n-v)<Math.abs(best-v)?n:best,75)}catch{return 75}}
-async function ensureChannel(volume=getAlertVolume()){const level=Math.max(0,Math.min(100,Number(volume)||0));let selected={mode:'default'};try{selected=JSON.parse(localStorage.getItem('sahroud_gts_alarmSound')||'{"mode":"default"}')}catch{}if((selected.mode==='system'||selected.mode==='file')&&selected.uri){try{let hash=0;for(let i=0;i<selected.uri.length;i++)hash=Math.imul(hash^selected.uri.charCodeAt(i),16777619);const channelId='sahroud-custom-'+(hash>>>0).toString(16)+'-'+level;const result=await AlarmSoundPicker.createAlarmChannel({channelId,soundUri:selected.uri,title:selected.title||'زنگ انتخابی'});if(result?.fallback!==true)return channelId;console.warn('Custom alarm unavailable; using built-in sound.')}catch(error){console.warn('Custom alarm channel failed; using built-in sound:',error)}}const channelId='sahroud-gam-be-gam-v7-'+level;try{await LocalNotifications.createChannel({id:channelId,name:'زنگ پیش‌فرض برنامه '+level+' درصد',description:'صدای پیش‌فرض یادآورهای گام‌به‌گام تا موفقیت',importance:level===0?3:4,visibility:1,...(level>0?{sound:'notification_'+level+'.wav'}:{}),vibration:true})}catch(error){console.warn('Notification channel setup:',error)}return channelId}
+async function ensureChannel(volume=getAlertVolume(),settingKey='alarmSound'){const level=Math.max(0,Math.min(100,Number(volume)||0));const wake=settingKey==='wakeAlarmSound';let selected={mode:'default'};try{selected=JSON.parse(localStorage.getItem('sahroud_gts_'+settingKey)||'{"mode":"default"}')}catch{}if(wake&&selected.mode==='default'){const channelId='sahroud-wake-default-v1';try{const result=await AlarmSoundPicker.createAlarmChannel({channelId,defaultAlarm:true,title:'زنگ بیدارباش'});if(result?.fallback!==true)return channelId}catch(error){console.warn('System wake alarm channel unavailable; using notification sound:',error)}}if((selected.mode==='system'||selected.mode==='file')&&selected.uri){try{let hash=0;for(let i=0;i<selected.uri.length;i++)hash=Math.imul(hash^selected.uri.charCodeAt(i),16777619);const channelId=(wake?'sahroud-wake-custom-':'sahroud-custom-')+(hash>>>0).toString(16)+'-'+(wake?1:level);const result=await AlarmSoundPicker.createAlarmChannel({channelId,soundUri:selected.uri,title:selected.title||'زنگ انتخابی'});if(result?.fallback!==true)return channelId;console.warn('Custom alarm unavailable; using built-in sound.')}catch(error){console.warn('Custom alarm channel failed; using built-in sound:',error)}}const channelId=(wake?'sahroud-wake-fallback-':'sahroud-gam-be-gam-v7-')+level;try{await LocalNotifications.createChannel({id:channelId,name:wake?'زنگ بیدارباش':'زنگ پیش‌فرض برنامه '+level+' درصد',description:wake?'صدای زنگ بیدارباش':'صدای پیش‌فرض یادآورهای گام‌به‌گام تا موفقیت',importance:4,visibility:1,...(wake?{}:(level>0?{sound:'notification_'+level+'.wav'}:{})),vibration:true})}catch(error){console.warn('Notification channel setup:',error)}return channelId}
 
 async function scheduleToday(force = false) {
   if (!isAndroid() || syncing) return;
@@ -82,7 +82,10 @@ async function scheduleToday(force = false) {
     const permission = await LocalNotifications.checkPermissions();
     if (permission.display !== 'granted') return;
     const volume = getAlertVolume();
-    const channelId = await ensureChannel(volume);
+    const channelIds = {
+      normal: await ensureChannel(volume, 'alarmSound'),
+      wake: await ensureChannel(volume, 'wakeAlarmSound')
+    };
     const pending = await LocalNotifications.getPending();
     const owned = (pending.notifications || []).filter(n =>
       n.id >= PREFIX_MIN && n.id <= PREFIX_MAX
@@ -96,7 +99,8 @@ async function scheduleToday(force = false) {
         title: 'گام‌به‌گام تا موفقیت',
         body: 'زمان ' + label + ' رسیده است.',
         schedule: { at, allowWhileIdle: true },
-        channelId,
+        channelId: label === 'بیدار شدن' ? channelIds.wake : channelIds.normal,
+        ...(label === 'بیدار شدن' ? { actionTypeId: 'wake_alarm_actions' } : {}),
       }));
       await LocalNotifications.schedule({ notifications });
     }
@@ -171,6 +175,13 @@ async function shareTextFile(detail){try{const filename=String(detail?.filename|
 
 function start() {
   if (!isAndroid()) return;
+  LocalNotifications.registerActionTypes({types:[{id:'wake_alarm_actions',actions:[{id:'stop_wake_alarm',title:'قطع زنگ و شروع روز',foreground:true}]}]}).catch(error=>console.warn('Wake alarm actions unavailable:',error));
+  LocalNotifications.addListener('localNotificationActionPerformed', action => {
+    if (action.actionId === 'stop_wake_alarm') {
+      try { localStorage.setItem('sahroud_gts_wakeStopPending','1'); } catch {}
+      window.dispatchEvent(new Event('sahroud:wake-notification-stop'));
+    }
+  });
   window.addEventListener('sahroud:share-file', event => { shareTextFile(event.detail); });
   window.addEventListener('sahroud:exit-app', async () => {
     try { await App.exitApp(); }
@@ -197,6 +208,7 @@ function start() {
   window.addEventListener('sahroud:phase-changed', () => scheduleToday(true));
   window.addEventListener('sahroud:alert-volume-changed', () => { lastSignature = ''; scheduleToday(true); });
   scheduleToday(true);
+  try { if(localStorage.getItem('sahroud_gts_wakeStopPending')==='1'){localStorage.removeItem('sahroud_gts_wakeStopPending');setTimeout(()=>window.dispatchEvent(new Event('sahroud:wake-notification-stop')),400);} } catch {}
   setInterval(() => scheduleToday(), 30000);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) scheduleToday(true);
