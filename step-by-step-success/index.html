@@ -45,7 +45,7 @@ function saveDay(){day={wake:$('wake').value,breakfast:$('breakfast').value,scho
 function buildSchedule(d=day,settings=daySettings||{}) {
  if(d?._cleared)return [];
  const a=[],add=(label,t,kind='event')=>{if(t!==null&&t!==undefined&&t!=='')a.push({label,t:((t%1440)+1440)%1440,kind})};
- const personal=(Number(d.personalH)||0)*60+(Number(d.personalM)||0),delay=Number(settings.lunchDelay??45),studyLen=Number(settings.studyMin??90),breakLen=Number(settings.breakMin??15);
+ const personal=(Number(d.personalH)||0)*60+(Number(d.personalM)||0),delay=Number(settings.lunchDelay??45),studyLen=Number(settings.studyMin)||90,breakLen=Number(settings.breakMin)||15;
  add('بیدار شدن',mins(d.wake));add('صبحانه',mins(d.breakfast));
  if(d.school==='yes'){add('شروع مدرسه',mins(settings.schoolStart||'07:30'));add('پایان مدرسه',mins(settings.schoolEnd||'14:30'));add('بازگشت از مدرسه',mins(d.returned));if(d.returned)add('ناهار',mins(d.returned)+delay)}
  else if(d.school==='no'&&d.wake){const rest=(Number(d.restH)||0)*60+(Number(d.restM)||0);add('پایان استراحت انتخابی',mins(d.wake)+rest)}
@@ -66,7 +66,7 @@ function safe(x){return String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&
 function loadDay(){['wake','breakfast','returned','study','bedLast'].forEach(id=>$(id).value=day[id]||'');if(day.school)$('school').value=day.school;if(day.restH!=null)$('restH').value=day.restH;if(day.restM!=null)$('restM').value=day.restM;if(day.personalH!=null)$('personalH').value=day.personalH;if(day.personalM!=null)$('personalM').value=day.personalM;schoolToggle()}
 const settingIds=['schoolStart','schoolEnd','lunchDelay','breakMin','studyMin','dinner','bed'];
 function formSettings(){return Object.fromEntries(settingIds.map(id=>[id,$(id).value]))}
-function previousSavedDate(date){const dates=[],prefix=key+'day_';for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i)||'';if(k.startsWith(prefix)){const d=k.slice(prefix.length);if(d.length===10&&d[4]==='-'&&d<date)dates.push(d)}}return dates.sort().pop()||null}
+function previousSavedDate(date){const dates=[],prefix=key+'day_';for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i)||'';if(k.startsWith(prefix)){const d=k.slice(prefix.length);if(d.length===10&&d[4]==='-'&&d<date&&!read('dayCleared_'+d,false)&&!read('day_'+d,{})?._cleared)dates.push(d)}}return dates.sort().pop()||null}
 function initializeDay(date){const cleared=read('dayCleared_'+date,false),stored=read('day_'+date,null);if(cleared){day={_cleared:true}}else if(stored&&Object.keys(stored).length){day=stored}else{const prev=previousSavedDate(date);day=prev?read('day_'+prev,{}):{};if(day?._cleared)day={};write('day_'+date,day)}
  let settings=read('settings_day_'+date,null);if(!settings){const prev=previousSavedDate(date);settings=prev?read('settings_day_'+prev,null):null}if(!settings)settings=Object.fromEntries(settingIds.map(id=>[id,read('setting_'+id,$(id).value)]));daySettings=settings;settingIds.forEach(id=>{if(settings[id]!==undefined&&settings[id]!==null)$(id).value=settings[id]});write('settings_day_'+date,settings);loadDay();if(!read('schedule_'+date,null)&&!day._cleared)write('schedule_'+date,buildSchedule(day,daySettings))}
 function saveDaySnapshot(date){write('day_'+date,day);write('settings_day_'+date,daySettings||formSettings());write('schedule_'+date,buildSchedule(day,daySettings||formSettings()))}
