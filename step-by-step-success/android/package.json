@@ -1,8 +1,8 @@
 {
   "name": "sahroud-gam-be-gam-android",
-  "version": "1.3.0",
+  "version": "1.5.2",
   "private": true,
-  "description": "SAHROUD Gam-be-Gam Android app with selectable alarm sounds",
+  "description": "SAHROUD Gam-be-Gam Android app with separate wake-up alarm and selectable reminder sounds.",
   "scripts": {
     "copyweb": "mkdir -p www && cp ../index.html ../manifest.webmanifest ../sw.js ../icon.svg www/",
     "sync": "npm run copyweb && cap sync android"
