@@ -1,5 +1,7 @@
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { App } from '@capacitor/app';
+import { Filesystem, Directory } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 
 const PREFIX_MIN = 21000;
 const PREFIX_MAX = 21999;
@@ -161,8 +163,11 @@ async function testNotificationSound() {
   }
 }
 
+async function shareTextFile(detail){try{const filename=String(detail?.filename||'SAHROUD-export.txt').replace(/[^\w.\-]/g,'_');const content=String(detail?.content||'');const data=btoa(unescape(encodeURIComponent(content)));const saved=await Filesystem.writeFile({path:filename,data,directory:Directory.Cache,recursive:true});await Share.share({title:filename,text:'فایل تهیه‌شده از برنامه گام‌به‌گام تا موفقیت',url:saved.uri,dialogTitle:'ارسال فایل برای مشاور'});}catch(error){console.error('Share/export failed:',error);const status=document.getElementById('appNotice')||document.getElementById('feedback');if(status){status.textContent='ارسال فایل انجام نشد: '+(error?.message||error);status.classList.remove('hidden')}}}
+
 function start() {
   if (!isAndroid()) return;
+  window.addEventListener('sahroud:share-file', event => { shareTextFile(event.detail); });
   window.addEventListener('sahroud:exit-app', async () => {
     try { await App.exitApp(); }
     catch (error) { console.error('Could not close the app:', error); }
