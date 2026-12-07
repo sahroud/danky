@@ -2,6 +2,10 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { App } from '@capacitor/app';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
+import { registerPlugin } from '@capacitor/core';
+
+const AlarmSoundPicker = registerPlugin('AlarmSoundPicker');
+window.SAHROUDAlarmSoundPicker = AlarmSoundPicker;
 
 const PREFIX_MIN = 21000;
 const PREFIX_MAX = 21999;
@@ -66,7 +70,7 @@ function stableId(label, at) {
 }
 
 function getAlertVolume(){try{const v=Number(JSON.parse(localStorage.getItem('sahroud_gts_alertVolume')||'75'));return [0,25,50,75,100].reduce((best,n)=>Math.abs(n-v)<Math.abs(best-v)?n:best,75)}catch{return 75}}
-async function ensureChannel(volume=getAlertVolume()){const level=Math.max(0,Math.min(100,Number(volume)||0));const channelId='sahroud-gam-be-gam-v6-'+level;try{await LocalNotifications.createChannel({id:channelId,name:'زنگ انگیزشی '+level+' درصد',description:'صدای اختصاصی یادآورهای برنامه با بلندی انتخاب‌شده',importance:level===0?3:4,visibility:1,...(level>0?{sound:'notification_'+level+'.wav'}:{}),vibration:true})}catch(error){console.warn('Notification channel setup:',error)}return channelId}
+async function ensureChannel(volume=getAlertVolume()){const level=Math.max(0,Math.min(100,Number(volume)||0));let selected={mode:'default'};try{selected=JSON.parse(localStorage.getItem('sahroud_gts_alarmSound')||'{"mode":"default"}')}catch{}if((selected.mode==='system'||selected.mode==='file')&&selected.uri){try{let hash=0;for(let i=0;i<selected.uri.length;i++)hash=Math.imul(hash^selected.uri.charCodeAt(i),16777619);const channelId='sahroud-custom-'+(hash>>>0).toString(16)+'-'+level;const result=await AlarmSoundPicker.createAlarmChannel({channelId,soundUri:selected.uri,title:selected.title||'زنگ انتخابی'});if(result?.fallback!==true)return channelId;console.warn('Custom alarm unavailable; using built-in sound.')}catch(error){console.warn('Custom alarm channel failed; using built-in sound:',error)}}const channelId='sahroud-gam-be-gam-v7-'+level;try{await LocalNotifications.createChannel({id:channelId,name:'زنگ پیش‌فرض برنامه '+level+' درصد',description:'صدای پیش‌فرض یادآورهای گام‌به‌گام تا موفقیت',importance:level===0?3:4,visibility:1,...(level>0?{sound:'notification_'+level+'.wav'}:{}),vibration:true})}catch(error){console.warn('Notification channel setup:',error)}return channelId}
 
 async function scheduleToday(force = false) {
   if (!isAndroid() || syncing) return;
@@ -144,7 +148,7 @@ async function testNotificationSound() {
       notifications: [{
         id: 22999,
         title: 'آزمایش صدای زنگ',
-        body: 'این اعلان باید با صدای دو نت زنگ پخش شود.',
+        body: 'این اعلان باید با صدای انتخاب‌شده پخش شود.',
         schedule: { at: new Date(Date.now() + 3000), allowWhileIdle: true },
         channelId,
       }]
