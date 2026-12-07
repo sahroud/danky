@@ -51,10 +51,10 @@ function buildSchedule(d=day,settings=daySettings||{}) {
  add('بیدار شدن',mins(wakeTime));add('صبحانه',mins(breakfastTime));
  if(d.school==='yes'){const schoolEnd=mins(d.returned||settings.schoolEnd||'14:30');add('شروع مدرسه',mins(settings.schoolStart||'07:30'));add('پایان مدرسه',mins(settings.schoolEnd||'14:30'));add('بازگشت از مدرسه',schoolEnd);if(schoolEnd!==null)add('ناهار',schoolEnd+delay)}
  else if(d.school==='no'&&d.wake){add('شروع برنامه روز تعطیل',mins(wakeTime))}
- let anchor=d.school==='yes'?mins(d.returned||settings.schoolEnd||'14:30')+delay:(d.school==='no'?mins(wakeTime):null);
+ let anchor=d.school==='yes'?mins(d.returned||settings.schoolEnd||'14:30')+delay:(d.school==='no'?mins(breakfastTime)+30:null);
  if(anchor!==null&&personal>=0){add('شروع کارهای شخصی',anchor,'personal-start');add('پایان کارهای شخصی',anchor+personal,'personal-end')}
  const automaticStudyStart=anchor!==null?anchor+personal:null;
- {let t=mins(d.study|| (automaticStudyStart!==null?time(automaticStudyStart):null)),stop=mins(settings.dinner||'20:00');if(stop===null||t+studyLen<stop)add('شروع نوبت مطالعه ۱',t,'study-start');else t=null;for(let i=0;i<8&&t!==null;i++){let end=t+studyLen;if(stop!==null&&end>=stop)break;add('پایان نوبت مطالعه '+(i+1),end,'study-end');add('شروع استراحت '+(i+1),end,'break-start');t=end+breakLen;if(stop!==null&&t>=stop)break;add('پایان استراحت '+(i+1),t,'break-end');if(i<7)add('شروع نوبت مطالعه '+(i+2),t,'study-start');}}
+ {let t=mins(d.study|| (automaticStudyStart!==null?time(automaticStudyStart):null)),stop=mins(settings.dinner||'20:00'),i=0;while(t!==null&&i<8&&(stop===null||t+studyLen<stop)){const end=t+studyLen;add('شروع نوبت مطالعه '+(i+1),t,'study-start');add('پایان نوبت مطالعه '+(i+1),end,'study-end');const next=end+breakLen;if(stop!==null&&next+studyLen>=stop)break;add('شروع استراحت '+(i+1),end,'break-start');add('پایان استراحت '+(i+1),next,'break-end');t=next;i++;}}
  add('شام',mins(settings.dinner||'20:00'));add('خواب شبانه',mins(settings.bed||'23:00'));
  return a.sort((x,y)=>x.t-y.t);
 }
@@ -104,5 +104,5 @@ $('logout').onclick=()=>{$('login').classList.remove('hidden');$('panel').classL
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{if(b.dataset.tab==='guardian'&&manager){$('login').classList.add('hidden');$('panel').classList.remove('hidden')}$('settings').style.display='none';document.querySelectorAll('main section').forEach(s=>s.classList.remove('on'));$(b.dataset.tab).classList.add('on');document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('alt',x!==b));render()});
 $('saveName').onclick=()=>{let n=$('studentName').value.trim();if(!n){alert('نام دانش‌آموز را وارد کن.');return}name=n;write('name',name);$('first').close();header();say(name+' عزیزم، مسیر موفقیتت شروع شد!',true)};
 if(current&&!current.phase){current=null;localStorage.removeItem(key+'currentActivity')}if(!name){$('first').showModal()}initializeDay(today());
-if(!day.wake)day.wake=daySettings.defaultWake||'05:00';if(!day.breakfast)day.breakfast=daySettings.defaultBreakfast||'06:00';if(!day.school)day.school='yes';if(!day.returned)day.returned=daySettings.schoolEnd||'14:30';if(day.personalH==null){day.personalH=Math.floor(Number(daySettings.defaultPersonal??60)/60);day.personalM=Number(daySettings.defaultPersonal??60)%60}write('day_'+today(),day);loadDay();header();timeline();render();tick();setInterval(tick,1000);
+if(!day.wake)day.wake=daySettings.defaultWake||'05:00';if(!day.breakfast)day.breakfast=daySettings.defaultBreakfast||'06:00';if(!day.school)day.school='yes';if(!day.returned)day.returned=daySettings.schoolEnd||'14:30';if(day.personalH==null){day.personalH=Math.floor(Number(daySettings.defaultPersonal??60)/60);day.personalM=Number(daySettings.defaultPersonal??60)%60}write('day_'+today(),day);loadDay();saveDaySnapshot(today());header();timeline();render();tick();setInterval(tick,1000);
 </script></body></html>
