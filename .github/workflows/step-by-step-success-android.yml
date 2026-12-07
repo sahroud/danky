@@ -2,15 +2,10 @@ name: Build SAHROUD Gam-be-Gam Android APK
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - feat/step-by-step-success
-    paths:
-      - 'step-by-step-success/**'
-      - '.github/workflows/step-by-step-success-android.yml'
 
 permissions:
   contents: write
+
 
 jobs:
   build-android-apk:
