@@ -1,8 +1,8 @@
 {
   "name": "sahroud-gam-be-gam-android",
-  "version": "1.2.8",
+  "version": "1.2.9",
   "private": true,
-  "description": "SAHROUD Gam-be-Gam Android app v1.2.8",
+  "description": "SAHROUD Gam-be-Gam Android app v1.2.9",
   "scripts": {
     "copyweb": "mkdir -p www && cp ../index.html ../manifest.webmanifest ../sw.js ../icon.svg www/",
     "sync": "npm run copyweb && cap sync android"
@@ -10,6 +10,8 @@
   "dependencies": {
     "@capacitor/android": "^7.4.3",
     "@capacitor/app": "^7.0.0",
+    "@capacitor/filesystem": "^7.1.4",
+    "@capacitor/share": "^7.0.0",
     "@capacitor/core": "^7.4.3",
     "@capacitor/local-notifications": "^7.0.0"
   },
