@@ -78,7 +78,7 @@ jobs:
           python -c "from pathlib import Path; p=Path('www/index.html'); s=p.read_text(encoding='utf-8'); marker='</body>'; assert marker in s; p.write_text(s.replace(marker, '<script src=\"./android-bridge.bundle.js\"></script>'+marker, 1), encoding='utf-8')"
           npx cap sync android
 
-      - name: Set Android version 1.2.8
+      - name: Set Android version 1.2.9
         working-directory: step-by-step-success/android/android
         run: |
           python - <<'PY'
@@ -92,9 +92,9 @@ jobs:
                   stripped = line.strip()
                   indent = line[:len(line) - len(line.lstrip())]
                   if stripped.startswith('versionCode'):
-                      lines[i] = indent + ('versionCode = 11' if kotlin else 'versionCode 11')
+                      lines[i] = indent + ('versionCode = 12' if kotlin else 'versionCode 12')
                   elif stripped.startswith('versionName'):
-                      lines[i] = indent + ('versionName = "1.2.8"' if kotlin else "versionName '1.2.8'")
+                      lines[i] = indent + ('versionName = "1.2.9"' if kotlin else "versionName '1.2.9'")
               p.write_text('\n'.join(lines) + '\n')
               break
           PY
@@ -132,7 +132,7 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/SAHROUD-GamBeGam-v1.2.8.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/SAHROUD-GamBeGam-v1.2.9.apk
 
       - name: Build diagnostic debug APK (not for updating installed app)
         if: ${{ env.ANDROID_KEYSTORE_BASE64 == '' || env.ANDROID_KEYSTORE_PASSWORD == '' || env.ANDROID_KEY_ALIAS == '' || env.ANDROID_KEY_PASSWORD == '' }}
@@ -146,7 +146,7 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SAHROUD-GamBeGam-v1.2.8-APK
+          name: SAHROUD-GamBeGam-v1.2.9-APK
           path: step-by-step-success/android/android/dist/*.apk
           if-no-files-found: error
           retention-days: 30
@@ -155,10 +155,10 @@ jobs:
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != '' }}
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: gam-be-gam-v1.2.8
-          name: SAHROUD گام‌به‌گام تا موفقیت نسخه ۱.۲.۸
+          tag_name: gam-be-gam-v1.2.9
+          name: SAHROUD گام‌به‌گام تا موفقیت نسخه ۱.۲.۹
           body: |
-            نسخه ۱.۲.۸ با امضای ثابت SAHROUD.
+            نسخه ۱.۲.۹ با امضای ثابت SAHROUD.
             برای نصب به‌روزرسانی روی نسخه قبلی، کلید امضای این نسخه و نسخه‌های آینده یکسان است.
           files: step-by-step-success/android/android/dist/SAHROUD-GamBeGam-v1.2.8.apk
           fail_on_unmatched_files: true
