@@ -42,7 +42,156 @@ jobs:
           mkdir -p www
           cp ../index.html ../manifest.webmanifest ../sw.js ../icon.svg www/
           npx cap add android
-          mkdir -p android/app/src/main/res/raw
+          mkdir -p android/app/src/main/res/raw android/app/src/main/java/ir/sahroud/gambegam
+          cat > android/app/src/main/java/ir/sahroud/gambegam/AlarmSoundPickerPlugin.kt <<'KOTLIN'
+package ir.sahroud.gambegam
+
+import android.app.Activity
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+import android.media.AudioAttributes
+import android.media.RingtoneManager
+import android.net.Uri
+import android.os.Build
+import android.provider.OpenableColumns
+import com.getcapacitor.ActivityResult
+import com.getcapacitor.JSObject
+import com.getcapacitor.Plugin
+import com.getcapacitor.PluginCall
+import com.getcapacitor.PluginMethod
+import com.getcapacitor.annotation.ActivityCallback
+import com.getcapacitor.annotation.CapacitorPlugin
+
+@CapacitorPlugin(name = "AlarmSoundPicker")
+class AlarmSoundPickerPlugin : Plugin() {
+    @PluginMethod
+    fun pickPhoneAlarm(call: PluginCall) {
+        val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+            putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+            putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "انتخاب زنگ هشدار")
+            putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI,
+                RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_ALARM)
+                    ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM))
+        }
+        startActivityForResult(call, intent, "phoneAlarmResult")
+    }
+
+    @ActivityCallback
+    private fun phoneAlarmResult(call: PluginCall, result: ActivityResult) {
+        if (result.resultCode != Activity.RESULT_OK) {
+            call.reject("انتخاب زنگ لغو شد.")
+            return
+        }
+        val data = result.data
+        val uri = if (Build.VERSION.SDK_INT >= 33) {
+            data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI) as? Uri
+        } ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+        resolvePicked(call, uri, "زنگ گوشی")
+    }
+
+    @PluginMethod
+    fun pickAudioFile(call: PluginCall) {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "audio/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        startActivityForResult(call, intent, "audioFileResult")
+    }
+
+    @ActivityCallback
+    private fun audioFileResult(call: PluginCall, result: ActivityResult) {
+        if (result.resultCode != Activity.RESULT_OK) {
+            call.reject("انتخاب فایل لغو شد.")
+            return
+        }
+        val uri = result.data?.data
+        if (uri == null) {
+            call.reject("نشانی فایل صوتی دریافت نشد.")
+            return
+        }
+        try {
+            val flags = result.data?.flags ?: Intent.FLAG_GRANT_READ_URI_PERMISSION
+            context.contentResolver.takePersistableUriPermission(uri, flags and Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } catch (_: Exception) { }
+        resolvePicked(call, uri, "فایل صوتی")
+    }
+
+    private fun resolvePicked(call: PluginCall, uri: Uri, fallbackTitle: String) {
+        val title = try {
+            RingtoneManager.getRingtone(context, uri)?.getTitle(context)
+                ?: queryDisplayName(uri) ?: fallbackTitle
+        } catch (_: Exception) {
+            queryDisplayName(uri) ?: fallbackTitle
+        }
+        call.resolve(JSObject().put("uri", uri.toString()).put("title", title))
+    }
+
+    private fun queryDisplayName(uri: Uri): String? {
+        return try {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+        } catch (_: Exception) { null }
+    }
+
+    @PluginMethod
+    fun createAlarmChannel(call: PluginCall) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            call.resolve(JSObject().put("fallback", true))
+            return
+        }
+        val channelId = call.getString("channelId") ?: run {
+            call.reject("شناسه کانال اعلان نامعتبر است.")
+            return
+        }
+        val soundText = call.getString("soundUri")
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (manager.getNotificationChannel(channelId) != null) {
+            call.resolve(JSObject().put("channelId", channelId).put("fallback", false))
+            return
+        }
+        try {
+            val uri = Uri.parse(soundText ?: "")
+            context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { }
+                ?: throw IllegalArgumentException("فایل صوتی در دسترس نیست.")
+            val attrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            val channel = NotificationChannel(channelId, "زنگ انتخابی برنامه", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "صدای انتخاب‌شده برای یادآورهای برنامه"
+                enableVibration(true)
+                setSound(uri, attrs)
+            }
+            manager.createNotificationChannel(channel)
+            call.resolve(JSObject().put("channelId", channelId).put("fallback", false))
+        } catch (error: Exception) {
+            call.resolve(JSObject().put("fallback", true).put("reason", error.message ?: "sound unavailable"))
+        }
+    }
+}
+KOTLIN
+          cat > android/app/src/main/java/ir/sahroud/gambegam/MainActivity.kt <<'KOTLIN'
+package ir.sahroud.gambegam
+
+import android.os.Bundle
+import com.getcapacitor.BridgeActivity
+
+class MainActivity : BridgeActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        registerPlugin(AlarmSoundPickerPlugin::class.java)
+        super.onCreate(savedInstanceState)
+    }
+}
+KOTLIN
           python - <<'PY'
           import math, struct, wave
           from pathlib import Path
@@ -73,7 +222,7 @@ jobs:
           python -c "from pathlib import Path; p=Path('www/index.html'); s=p.read_text(encoding='utf-8'); marker='</body>'; assert marker in s; p.write_text(s.replace(marker, '<script src=\"./android-bridge.bundle.js\"></script>'+marker, 1), encoding='utf-8')"
           npx cap sync android
 
-      - name: Set Android version 1.2.11
+      - name: Set Android version 1.3.0
         working-directory: step-by-step-success/android/android
         run: |
           python - <<'PY'
@@ -87,9 +236,9 @@ jobs:
                   stripped = line.strip()
                   indent = line[:len(line) - len(line.lstrip())]
                   if stripped.startswith('versionCode'):
-                      lines[i] = indent + ('versionCode = 14' if kotlin else 'versionCode 14')
+                      lines[i] = indent + ('versionCode = 15' if kotlin else 'versionCode 15')
                   elif stripped.startswith('versionName'):
-                      lines[i] = indent + ('versionName = "1.2.11"' if kotlin else "versionName '1.2.11'")
+                      lines[i] = indent + ('versionName = "1.3.0"' if kotlin else "versionName '1.3.0'")
               p.write_text('\n'.join(lines) + '\n')
               break
           PY
@@ -127,7 +276,7 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/SAHROUD-GamBeGam-v1.2.11.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/SAHROUD-GamBeGam-v1.3.0.apk
 
       - name: Build diagnostic debug APK (not for updating installed app)
         if: ${{ env.ANDROID_KEYSTORE_BASE64 == '' || env.ANDROID_KEYSTORE_PASSWORD == '' || env.ANDROID_KEY_ALIAS == '' || env.ANDROID_KEY_PASSWORD == '' }}
@@ -136,7 +285,7 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/SAHROUD-GamBeGam-v1.2.11-DEBUG-ONLY.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/SAHROUD-GamBeGam-v1.3.0-DEBUG-ONLY.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -150,8 +299,8 @@ jobs:
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != '' }}
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: gam-be-gam-v1.2.11
-          name: SAHROUD گام‌به‌گام تا موفقیت نسخه ۱.۲.۹
+          tag_name: gam-be-gam-v1.3.0
+          name: SAHROUD گام‌به‌گام تا موفقیت نسخه ۱.۳.۰
           body: |
             نسخه ۱.۲.۹ با امضای ثابت SAHROUD.
             برای نصب به‌روزرسانی روی نسخه قبلی، کلید امضای این نسخه و نسخه‌های آینده یکسان است.
