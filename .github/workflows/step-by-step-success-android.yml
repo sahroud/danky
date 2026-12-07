@@ -160,6 +160,8 @@ class AlarmSoundPickerPlugin : Plugin() {
         }
         try {
             val uri = Uri.parse(soundText ?: "")
+            RingtoneManager.getRingtone(context, uri)
+                ?: throw IllegalArgumentException("قالب این فایل صوتی پشتیبانی نمی‌شود.")
             context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { }
                 ?: throw IllegalArgumentException("فایل صوتی در دسترس نیست.")
             val attrs = AudioAttributes.Builder()
