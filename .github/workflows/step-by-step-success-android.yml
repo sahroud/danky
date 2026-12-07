@@ -158,7 +158,7 @@ jobs:
           tag_name: gam-be-gam-v1.2.8
           name: SAHROUD گام‌به‌گام تا موفقیت نسخه ۱.۲.۸
           body: |
-            نسخه ۱.۲.۷ با امضای ثابت SAHROUD.
+            نسخه ۱.۲.۸ با امضای ثابت SAHROUD.
             برای نصب به‌روزرسانی روی نسخه قبلی، کلید امضای این نسخه و نسخه‌های آینده یکسان است.
           files: step-by-step-success/android/android/dist/SAHROUD-GamBeGam-v1.2.8.apk
           fail_on_unmatched_files: true
