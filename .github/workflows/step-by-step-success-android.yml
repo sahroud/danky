@@ -348,21 +348,32 @@ jobs:
           from pathlib import Path
           from PIL import Image, ImageDraw
           import math
-          grad = Image.new("RGBA", (512,512), (7,105,75,255))
-          d = ImageDraw.Draw(grad)
+          # Custom SAHROUD Gam-be-Gam launcher icon: progress stairs, rising arrow, open book and sunrise.
+          grad = Image.new("RGBA", (512,512), (5,92,65,255))
+          pix = grad.load()
           for y in range(512):
-              c = int(18 + 24*y/512)
-              d.line((0,y,512,y), fill=(5,c+85,c,255))
-          d.rounded_rectangle((24,24,488,488), radius=112, outline=(255,255,255,55), width=4)
-          # Rising sun
-          d.ellipse((328,76,430,178), fill=(255,211,105,255))
-          # Open book base
-          d.polygon([(90,356),(245,385),(245,435),(90,400)], fill=(255,255,255,255))
-          d.polygon([(245,385),(422,345),(422,390),(245,435)], fill=(230,249,241,255))
-          d.line((245,385,245,435), fill=(8,105,76,255), width=7)
-          # Ascending path / steps
-          d.polygon([(96,330),(96,286),(166,286),(166,244),(236,244),(236,202),(306,202),(306,160),(376,160),(376,202),(330,202),(330,244),(260,244),(260,286),(190,286),(190,330)], fill=(255,255,255,255))
-          d.ellipse((355,68,403,116), fill=(255,239,190,255))
+              for x in range(512):
+                  t = min(1, max(0, (x + y) / 1024))
+                  pix[x,y] = (int(4+5*t), int(105+42*t), int(73+25*t), 255)
+          d = ImageDraw.Draw(grad)
+          d.rounded_rectangle((20,20,492,492), radius=118, outline=(220,255,235,210), width=9)
+          d.ellipse((330,62,444,176), fill=(255,211,105,255), outline=(255,245,200,255), width=5)
+          # Rising staircase
+          d.polygon([(76,338),(76,292),(153,292),(153,246),(230,246),(230,200),(307,200),(307,154),(384,154),(384,200),(338,200),(338,246),(261,246),(261,292),(184,292),(184,338)], fill=(255,255,255,255))
+          # Green upward arrow over the steps
+          d.line([(105,278),(178,235),(244,190),(315,139),(359,104)], fill=(255,220,105,255), width=19, joint="curve")
+          d.polygon([(337,105),(402,78),(385,145)], fill=(255,220,105,255))
+          # Open book
+          d.polygon([(70,365),(245,395),(245,448),(70,418)], fill=(255,255,255,255))
+          d.polygon([(245,395),(438,354),(438,407),(245,448)], fill=(224,248,235,255))
+          d.line([(245,395),(245,448)], fill=(7,95,67,255), width=8)
+          d.line([(95,383),(218,404)], fill=(8,125,86,255), width=5)
+          d.line([(273,405),(410,376)], fill=(8,125,86,255), width=5)
+          # Graduation cap
+          d.polygon([(315,56),(390,30),(465,58),(390,86)], fill=(22,42,38,255), outline=(255,255,255,255))
+          d.polygon([(355,68),(425,68),(416,91),(365,91)], fill=(22,42,38,255))
+          d.line([(461,58),(461,102)], fill=(255,211,105,255), width=6)
+          d.ellipse((453,98,469,114), fill=(255,211,105,255))
           root=Path("android/app/src/main/res")
           for folder,size in [("mipmap-mdpi",48),("mipmap-hdpi",72),("mipmap-xhdpi",96),("mipmap-xxhdpi",144),("mipmap-xxxhdpi",192)]:
               p=root/folder; p.mkdir(parents=True,exist_ok=True)
