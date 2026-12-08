@@ -292,8 +292,8 @@ jobs:
           p=Path("android/app/build.gradle")
           s=p.read_text(encoding="utf-8")
           import re
-          s,n=re.subn(r'versionCode\s+\d+', 'versionCode 19', s, count=1)
-          s2,n2=re.subn(r"versionName\s+['\"][^'\"]+['\"]", 'versionName "1.6.2"', s, count=1)
+          s,n=re.subn(r'versionCode\s+\d+', 'versionCode 20', s, count=1)
+          s2,n2=re.subn(r"versionName\s+['\"][^'\"]+['\"]", 'versionName "1.6.3"', s, count=1)
           if n==0 or n2==0:
               raise SystemExit("Could not safely update Android versionCode/versionName")
           p.write_text(s2,encoding="utf-8")
@@ -353,7 +353,7 @@ jobs:
       - name: Publish signed APK release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: gam-be-gam-v1.6.2
+          tag_name: gam-be-gam-v1.6.3
           name: SAHROUD گام‌به‌گام تا موفقیت نسخه ۱.۶.۲
           body: |
             نسخه ۱.۶.۲ بر پایه فایل HTML هم‌نسخه و با شناسه بسته و کلید امضای ثابت SAHROUD ساخته شده است. فایل HTML دقیق همین انتشار نیز همراه APK ارائه شده است.
