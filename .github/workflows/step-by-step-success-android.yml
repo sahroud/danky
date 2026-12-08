@@ -57,6 +57,15 @@ jobs:
         run: |
           npm run copyweb
           npx cap add android
+          python - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text(encoding="utf-8")
+          permission = '<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />'
+          if permission not in s:
+              s = s.replace("<application", permission + "\\n    <application", 1)
+          p.write_text(s, encoding="utf-8")
+          PY
           mkdir -p android/app/src/main/res/raw android/app/src/main/java/ir/sahroud/gambegam
           npx esbuild android-bridge.js --bundle --platform=browser --format=iife --outfile=www/android-bridge.bundle.js
           python - <<'PY'
