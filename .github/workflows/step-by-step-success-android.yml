@@ -56,6 +56,7 @@ jobs:
         shell: bash
         run: |
           npm run copyweb
+          cmp -s ../index.html www/index.html || (echo "::error::www/index.html is not the exact current source HTML"; exit 1)
           npx cap add android
           python - <<'PY'
           from pathlib import Path
@@ -78,6 +79,23 @@ jobs:
           if "android-bridge.bundle.js" not in s:
               s = s.replace(marker, '<script src="./android-bridge.bundle.js"></script>' + marker, 1)
           p.write_text(s, encoding="utf-8")
+          # Set the Android launcher/app label explicitly (not only the Capacitor config).
+          import xml.etree.ElementTree as ET
+          strings = Path("android/app/src/main/res/values/strings.xml")
+          tree = ET.parse(strings)
+          root = tree.getroot()
+          app_name = root.find("./string[@name='app_name']")
+          if app_name is None:
+              app_name = ET.SubElement(root, "string", {"name":"app_name"})
+          app_name.text = "To SAHROUD Step by Step to Success"
+          tree.write(strings, encoding="utf-8", xml_declaration=True)
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          m = ET.parse(manifest)
+          app = m.getroot().find("application")
+          if app is None:
+              raise SystemExit("AndroidManifest.xml has no application element")
+          app.set("{http://schemas.android.com/apk/res/android}label", "@string/app_name")
+          m.write(manifest, encoding="utf-8", xml_declaration=True)
           PY
           cat > android/app/src/main/java/ir/sahroud/gambegam/AlarmSoundPickerPlugin.kt <<'KOTLIN'
           package ir.sahroud.gambegam
@@ -292,7 +310,7 @@ jobs:
           p=Path("android/app/build.gradle")
           s=p.read_text(encoding="utf-8")
           import re
-          s,n=re.subn(r'versionCode\s+\d+', 'versionCode 22', s, count=1)
+          s,n=re.subn(r'versionCode\s+\d+', 'versionCode 23', s, count=1)
           s2,n2=re.subn(r"versionName\s+['\"][^'\"]+['\"]", 'versionName "1.6.4"', s, count=1)
           if n==0 or n2==0:
               raise SystemExit("Could not safely update Android versionCode/versionName")
@@ -331,18 +349,18 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon clean assembleRelease
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/SAHROUD-GamBeGam-v1.6.4.apk
-          cp ../../index.html dist/SAHROUD-GamBeGam-v1.6.4.html
+          cp app/build/outputs/apk/release/app-release.apk dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.4.apk
+          cp ../../index.html dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.4.html
 
       - name: Verify APK package and signature
         working-directory: step-by-step-success-preview/android/android
         shell: bash
         run: |
           BUILD_TOOLS="$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)"
-          "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --verbose dist/SAHROUD-GamBeGam-v1.6.4.apk
-          BADGING="$("$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt" dump badging dist/SAHROUD-GamBeGam-v1.6.4.apk)"
+          "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --verbose dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.4.apk
+          BADGING="$("$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt" dump badging dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.4.apk)"
           echo "$BADGING" | grep -F "package: name='ir.sahroud.gambegam' versionCode='22' versionName='1.6.4'"
-          unzip -p dist/SAHROUD-GamBeGam-v1.6.4.apk assets/public/index.html > /tmp/gambegam-apk-index.html
+          unzip -p dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.4.apk assets/public/index.html > /tmp/gambegam-apk-index.html
           grep -F 'id="appVersion">نسخه ۱.۶.۴' /tmp/gambegam-apk-index.html
           grep -F "appVersion:'1.6.4'" /tmp/gambegam-apk-index.html
           if grep -F "appVersion:'1.6.2'" /tmp/gambegam-apk-index.html; then echo 'Old embedded app version found'; exit 1; fi
@@ -350,7 +368,7 @@ jobs:
       - name: Upload signed APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SAHROUD-GamBeGam-v1.6.4-APK-and-HTML
+          name: To-SAHROUD-Step-by-Step-to-Success-v1.6.4-APK-and-HTML
           path: step-by-step-success-preview/android/android/dist/SAHROUD-GamBeGam-v1.6.4.*
           if-no-files-found: error
           retention-days: 30
@@ -358,13 +376,13 @@ jobs:
       - name: Publish signed APK release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: gam-be-gam-v1.6.4
-          name: SAHROUD گام‌به‌گام تا موفقیت نسخه ۱.۶.۴
+          tag_name: to-sahroud-step-by-step-to-success-v1.6.4
+          name: To SAHROUD Step by Step to Success — Version 1.6.4
           body: |
             نسخه ۱.۶.۴ بر پایه فایل HTML هم‌نسخه و با شناسه بسته و کلید امضای ثابت SAHROUD ساخته شده است. فایل HTML دقیق همین انتشار نیز همراه APK ارائه شده است.
             قبل از انتشار عمومی، نصب به‌روزرسانی روی نسخه قبلی و عملکرد اعلان‌ها باید روی دستگاه واقعی آزمایش شود.
           files: |
-            step-by-step-success-preview/android/android/dist/SAHROUD-GamBeGam-v1.6.4.apk
-            step-by-step-success-preview/android/android/dist/SAHROUD-GamBeGam-v1.6.4.html
+            step-by-step-success-preview/android/android/dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.4.apk
+            step-by-step-success-preview/android/android/dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.4.html
           fail_on_unmatched_files: true
           make_latest: true
