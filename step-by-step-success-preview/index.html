@@ -222,20 +222,28 @@ async function makeDailyReport(){
 async function saveDailyReportFile(){
  if(!latestDailyReport)return say('ابتدا گزارش روزانه را تهیه کنید.');
  const filename=reportFileName(),content=latestDailyReport;
- try{
-  if(window.showSaveFilePicker){
+ // بعضی مرورگرهای اندروید API را نشان می‌دهند اما اجرای آن را در این محیط مسدود می‌کنند.
+ // در این حالت به‌جای شکست عملیات، به دانلود استاندارد فایل برمی‌گردیم.
+ if(window.showSaveFilePicker){
+  try{
    const handle=await window.showSaveFilePicker({suggestedName:filename,types:[{description:'گزارش HTML',accept:{'text/html':['.html']}}]});
    const writable=await handle.createWritable();await writable.write(new Blob([content],{type:'text/html;charset=utf-8'}));await writable.close();
    say('گزارش در محل انتخاب‌شده ذخیره شد.',true);return;
+  }catch(e){
+   if(e?.name==='AbortError')return;
+   console.warn('File picker unavailable; using download fallback:',e);
   }
+ }
+ try{
   if(window.Capacitor?.isNativePlatform?.()){
    window.dispatchEvent(new CustomEvent('sahroud:share-file',{detail:{filename,content,mime:'text/html;charset=utf-8'}}));
    say('فهرست برنامه‌های ذخیره و اشتراک‌گذاری باز می‌شود؛ برای انتخاب پوشه از Files یا Drive استفاده کنید.',true);return;
   }
   const blob=new Blob([content],{type:'text/html;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
-  a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
-  say('دانلود گزارش آغاز شد. اگر مرورگر محل ذخیره را نپرسید، فایل را از پوشه Downloads منتقل کنید.',true);
- }catch(e){if(e?.name==='AbortError')return;say('ذخیره گزارش انجام نشد: '+(e?.message||e))}
+  a.href=url;a.download=filename;a.style.display='none';document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+  say('دانلود گزارش آغاز شد. فایل را از پوشه Downloads باز کنید یا به پوشه دلخواه منتقل کنید.',true);
+ }catch(e){say('ذخیره گزارش انجام نشد: '+(e?.message||e))}
 }
 async function shareDailyReportFile(){
  if(!latestDailyReport)return say('ابتدا گزارش روزانه را تهیه کنید.');
