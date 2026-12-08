@@ -292,7 +292,7 @@ jobs:
           p=Path("android/app/build.gradle")
           s=p.read_text(encoding="utf-8")
           import re
-          s,n=re.subn(r'versionCode\s+\d+', 'versionCode 21', s, count=1)
+          s,n=re.subn(r'versionCode\s+\d+', 'versionCode 22', s, count=1)
           s2,n2=re.subn(r"versionName\s+['\"][^'\"]+['\"]", 'versionName "1.6.4"', s, count=1)
           if n==0 or n2==0:
               raise SystemExit("Could not safely update Android versionCode/versionName")
@@ -340,7 +340,12 @@ jobs:
         run: |
           BUILD_TOOLS="$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)"
           "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --verbose dist/SAHROUD-GamBeGam-v1.6.4.apk
-          "$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt" dump badging dist/SAHROUD-GamBeGam-v1.6.4.apk | grep -E "package: name='ir.sahroud.gambegam'|application-label:"
+          BADGING="$("$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt" dump badging dist/SAHROUD-GamBeGam-v1.6.4.apk)"
+          echo "$BADGING" | grep -F "package: name='ir.sahroud.gambegam' versionCode='22' versionName='1.6.4'"
+          unzip -p dist/SAHROUD-GamBeGam-v1.6.4.apk assets/public/index.html > /tmp/gambegam-apk-index.html
+          grep -F 'id="appVersion">نسخه ۱.۶.۴' /tmp/gambegam-apk-index.html
+          grep -F "appVersion:'1.6.4'" /tmp/gambegam-apk-index.html
+          if grep -F "appVersion:'1.6.2'" /tmp/gambegam-apk-index.html; then echo 'Old embedded app version found'; exit 1; fi
 
       - name: Upload signed APK artifact
         uses: actions/upload-artifact@v4
