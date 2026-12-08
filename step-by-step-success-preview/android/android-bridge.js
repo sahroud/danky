@@ -127,8 +127,27 @@ async function requestAndSchedule() {
   try {
     const permission = await LocalNotifications.requestPermissions();
     if (permission.display === 'granted') {
+      let exactAlarm = 'granted';
+      try {
+        const exactStatus = await LocalNotifications.checkExactNotificationSetting();
+        exactAlarm = exactStatus.exact_alarm;
+        if (exactAlarm !== 'granted') {
+          const requested = await LocalNotifications.changeExactNotificationSetting();
+          exactAlarm = requested.exact_alarm;
+        }
+      } catch (exactError) {
+        console.warn('Exact alarm permission unavailable; Android may delay reminders:', exactError);
+        exactAlarm = 'denied';
+      }
       lastSignature = '';
       await scheduleToday(true);
+      if (exactAlarm !== 'granted') {
+        const status = document.getElementById('appNotice') || document.getElementById('feedback');
+        if (status) {
+          status.textContent = 'برای اجرای دقیق زنگ‌ها، در تنظیمات بازشده مجوز «هشدارها و یادآورها» را فعال کن؛ در غیر این صورت ممکن است اعلان‌ها با تأخیر برسند.';
+          status.classList.remove('hidden');
+        }
+      }
     } else {
       const status = document.getElementById('appNotice') || document.getElementById('feedback');
       if (status) {
