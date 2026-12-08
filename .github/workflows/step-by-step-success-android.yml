@@ -331,16 +331,16 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon clean assembleRelease
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/SAHROUD-GamBeGam-v1.6.2.apk
-          cp ../../index.html dist/SAHROUD-GamBeGam-v1.6.2.html
+          cp app/build/outputs/apk/release/app-release.apk dist/SAHROUD-GamBeGam-v1.6.4.apk
+          cp ../../index.html dist/SAHROUD-GamBeGam-v1.6.4.html
 
       - name: Verify APK package and signature
         working-directory: step-by-step-success-preview/android/android
         shell: bash
         run: |
           BUILD_TOOLS="$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)"
-          "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --verbose dist/SAHROUD-GamBeGam-v1.6.2.apk
-          "$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt" dump badging dist/SAHROUD-GamBeGam-v1.6.2.apk | grep -E "package: name='ir.sahroud.gambegam'|application-label:"
+          "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --verbose dist/SAHROUD-GamBeGam-v1.6.4.apk
+          "$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt" dump badging dist/SAHROUD-GamBeGam-v1.6.4.apk | grep -E "package: name='ir.sahroud.gambegam'|application-label:"
 
       - name: Upload signed APK artifact
         uses: actions/upload-artifact@v4
@@ -356,10 +356,10 @@ jobs:
           tag_name: gam-be-gam-v1.6.4
           name: SAHROUD گام‌به‌گام تا موفقیت نسخه ۱.۶.۴
           body: |
-            نسخه ۱.۶.۲ بر پایه فایل HTML هم‌نسخه و با شناسه بسته و کلید امضای ثابت SAHROUD ساخته شده است. فایل HTML دقیق همین انتشار نیز همراه APK ارائه شده است.
+            نسخه ۱.۶.۴ بر پایه فایل HTML هم‌نسخه و با شناسه بسته و کلید امضای ثابت SAHROUD ساخته شده است. فایل HTML دقیق همین انتشار نیز همراه APK ارائه شده است.
             قبل از انتشار عمومی، نصب به‌روزرسانی روی نسخه قبلی و عملکرد اعلان‌ها باید روی دستگاه واقعی آزمایش شود.
           files: |
-            step-by-step-success-preview/android/android/dist/SAHROUD-GamBeGam-v1.6.2.apk
-            step-by-step-success-preview/android/android/dist/SAHROUD-GamBeGam-v1.6.2.html
+            step-by-step-success-preview/android/android/dist/SAHROUD-GamBeGam-v1.6.4.apk
+            step-by-step-success-preview/android/android/dist/SAHROUD-GamBeGam-v1.6.4.html
           fail_on_unmatched_files: true
           make_latest: true
