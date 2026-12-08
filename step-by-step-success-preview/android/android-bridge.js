@@ -80,7 +80,14 @@ async function scheduleToday(force = false) {
   syncing = true;
   try {
     const permission = await LocalNotifications.checkPermissions();
-    if (permission.display !== 'granted') return;
+    if (permission.display !== 'granted') {
+      const status = document.getElementById('appNotice') || document.getElementById('feedback');
+      if (status) {
+        status.textContent = 'اعلان‌های برنامه هنوز مجاز نیستند؛ دکمه «فعال‌سازی اعلان‌ها» را بزن و مجوز را تأیید کن.';
+        status.classList.remove('hidden');
+      }
+      return;
+    }
     const volume = getAlertVolume();
     const channelIds = {
       normal: await ensureChannel(volume, 'alarmSound'),
@@ -107,7 +114,9 @@ async function scheduleToday(force = false) {
     lastSignature = signature;
     const status = document.getElementById('appNotice') || document.getElementById('feedback');
     if (status) {
-      status.textContent = 'یادآورهای گوشی برای ' + tasks.length + ' زمان آینده تنظیم شد.';
+      status.textContent = tasks.length
+        ? 'زمان‌بندی انجام شد: ' + tasks.length + ' یادآور آینده در گوشی ثبت شد.'
+        : 'در برنامه امروز زمان آینده‌ای برای یادآوری پیدا نشد؛ ساعت‌های برنامه را بررسی کن.';
       status.classList.remove('hidden');
     }
   } catch (error) {
@@ -157,6 +166,11 @@ async function requestAndSchedule() {
     }
   } catch (error) {
     console.error('Notification permission request failed:', error);
+    const status = document.getElementById('appNotice') || document.getElementById('feedback');
+    if (status) {
+      status.textContent = 'فعال‌سازی اعلان یا زمان‌بندی زنگ ناموفق بود: ' + (error?.message || error);
+      status.classList.remove('hidden');
+    }
   }
 }
 
