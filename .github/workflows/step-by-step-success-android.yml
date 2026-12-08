@@ -60,22 +60,17 @@ jobs:
           npx cap add android
           python - <<'PY'
           from pathlib import Path
-          import xml.etree.ElementTree as ET
-          ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
+          import re
           p = Path("android/app/src/main/AndroidManifest.xml")
-          tree = ET.parse(p)
-          root = tree.getroot()
-          permission_name = "android.permission.SCHEDULE_EXACT_ALARM"
-          exists = any(
-              el.tag == "uses-permission" and el.get("{http://schemas.android.com/apk/res/android}name") == permission_name
-              for el in root.findall("uses-permission")
-          )
-          if not exists:
-              permission = ET.Element("uses-permission")
-              permission.set("{http://schemas.android.com/apk/res/android}name", permission_name)
-              app_node = root.find("application")
-              root.insert(list(root).index(app_node) if app_node is not None else len(root), permission)
-          tree.write(p, encoding="utf-8", xml_declaration=True)
+          s = p.read_text(encoding="utf-8")
+          if 'xmlns:android=' not in s:
+              s = re.sub(r'<manifest\\b', '<manifest xmlns:android="http://schemas.android.com/apk/res/android"', s, count=1)
+          permission = '<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />'
+          if 'android.permission.SCHEDULE_EXACT_ALARM' not in s:
+              s = re.sub(r'<application\\b', permission + '\\n    <application', s, count=1)
+          if 'android:label="@string/app_name"' not in s:
+              s = re.sub(r'<application\\b', '<application android:label="@string/app_name"', s, count=1)
+          p.write_text(s, encoding="utf-8")
           PY
           mkdir -p android/app/src/main/res/raw android/app/src/main/java/ir/sahroud/gambegam
           npx esbuild android-bridge.js --bundle --platform=browser --format=iife --outfile=www/android-bridge.bundle.js
@@ -89,23 +84,16 @@ jobs:
           if "android-bridge.bundle.js" not in s:
               s = s.replace(marker, '<script src="./android-bridge.bundle.js"></script>' + marker, 1)
           p.write_text(s, encoding="utf-8")
-          # Set the Android launcher/app label explicitly (not only the Capacitor config).
-          import xml.etree.ElementTree as ET
+          # Set the Android launcher/app label explicitly.
+          from pathlib import Path
           strings = Path("android/app/src/main/res/values/strings.xml")
-          tree = ET.parse(strings)
-          root = tree.getroot()
-          app_name = root.find("./string[@name='app_name']")
-          if app_name is None:
-              app_name = ET.SubElement(root, "string", {"name":"app_name"})
-          app_name.text = "To SAHROUD Step by Step to Success"
-          tree.write(strings, encoding="utf-8", xml_declaration=True)
-          manifest = Path("android/app/src/main/AndroidManifest.xml")
-          m = ET.parse(manifest)
-          app = m.getroot().find("application")
-          if app is None:
-              raise SystemExit("AndroidManifest.xml has no application element")
-          app.set("{http://schemas.android.com/apk/res/android}label", "@string/app_name")
-          m.write(manifest, encoding="utf-8", xml_declaration=True)
+          s = strings.read_text(encoding="utf-8")
+          import re
+          if re.search(r'<string name="app_name">', s):
+              s = re.sub(r'<string name="app_name">.*?</string>', '<string name="app_name">To SAHROUD Step by Step to Success</string>', s, count=1, flags=re.S)
+          else:
+              s = s.replace('</resources>', '<string name="app_name">To SAHROUD Step by Step to Success</string>\\n</resources>')
+          strings.write_text(s, encoding="utf-8")
           PY
           cat > android/app/src/main/java/ir/sahroud/gambegam/AlarmSoundPickerPlugin.kt <<'KOTLIN'
           package ir.sahroud.gambegam
