@@ -1,6 +1,6 @@
 {
   "name": "sahroud-gam-be-gam-android",
-  "version": "1.6.3",
+  "version": "1.6.4",
   "private": true,
   "description": "SAHROUD Gam-be-Gam Android wrapper",
   "scripts": {
