@@ -69,8 +69,8 @@ jobs:
           if 'android.permission.SCHEDULE_EXACT_ALARM' not in s:
               s = re.sub(r'<application\\b', permission + '\\n    <application', s, count=1)
           if 'android:allowBackup="false"' not in s:
-    s = re.sub(r'<application\b', '<application android:allowBackup="false" android:fullBackupContent="false"', s, count=1)
-if 'android:label="@string/app_name"' not in s:
+              s = re.sub(r'<application\\b', '<application android:allowBackup="false" android:fullBackupContent="false"', s, count=1)
+          if 'android:label="@string/app_name"' not in s:
               s = re.sub(r'<application\\b', '<application android:label="@string/app_name"', s, count=1)
           p.write_text(s, encoding="utf-8")
           PY
