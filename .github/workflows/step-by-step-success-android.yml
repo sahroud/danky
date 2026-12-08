@@ -60,12 +60,22 @@ jobs:
           npx cap add android
           python - <<'PY'
           from pathlib import Path
+          import xml.etree.ElementTree as ET
+          ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
           p = Path("android/app/src/main/AndroidManifest.xml")
-          s = p.read_text(encoding="utf-8")
-          permission = '<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />'
-          if permission not in s:
-              s = s.replace("<application", permission + "\n    <application", 1)
-          p.write_text(s, encoding="utf-8")
+          tree = ET.parse(p)
+          root = tree.getroot()
+          permission_name = "android.permission.SCHEDULE_EXACT_ALARM"
+          exists = any(
+              el.tag == "uses-permission" and el.get("{http://schemas.android.com/apk/res/android}name") == permission_name
+              for el in root.findall("uses-permission")
+          )
+          if not exists:
+              permission = ET.Element("uses-permission")
+              permission.set("{http://schemas.android.com/apk/res/android}name", permission_name)
+              app_node = root.find("application")
+              root.insert(list(root).index(app_node) if app_node is not None else len(root), permission)
+          tree.write(p, encoding="utf-8", xml_declaration=True)
           PY
           mkdir -p android/app/src/main/res/raw android/app/src/main/java/ir/sahroud/gambegam
           npx esbuild android-bridge.js --bundle --platform=browser --format=iife --outfile=www/android-bridge.bundle.js
