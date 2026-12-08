@@ -448,7 +448,7 @@ jobs:
           Path("/tmp/gambegam-expected-android-index.html").write_text(source, encoding="utf-8")
           PY
           cmp -s /tmp/gambegam-expected-android-index.html /tmp/gambegam-apk-index.html || (echo "::error::APK HTML does not match the exact 1.6.6 source plus required Android bridge"; exit 1)
-          grep -F 'id="appVersion">نسخه ۱.۶.۵' /tmp/gambegam-apk-index.html
+          grep -F 'id="appVersion">نسخه ۱.۶.۶' /tmp/gambegam-apk-index.html
           grep -F "appVersion:'1.6.6'" /tmp/gambegam-apk-index.html
           if grep -F "appVersion:'1.6.4'" /tmp/gambegam-apk-index.html; then echo 'Old embedded app version found'; exit 1; fi
 
