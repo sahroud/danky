@@ -120,7 +120,7 @@ window.addEventListener('error',e=>{const box=document.getElementById('feedback'
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 let name=read('name',''),records=read('records',[]),audit=read('audit',[]),pin=read('pin','1405'),manager=false,current=read('currentActivity',null),day=read('day_'+today(),{}),daySettings=null,activeDate=today(),alerts=new Set();
 let identity=read('identity',{first:name,last:'',counselor:'',institution:'SAHROUD'});if(!identity.institution)identity.institution='SAHROUD';
-// One-time profile refresh for 1.6.5: ask for fresh identity details while preserving study history and schedules.
+// One-time profile refresh for 1.6.6: ask for fresh identity details while preserving study history and schedules.
 if(!read('profileReset_1_6_5',false)){localStorage.removeItem(key+'identitySetup');localStorage.removeItem(key+'name');localStorage.removeItem(key+'identity');name='';identity={first:'',last:'',counselor:'',institution:'SAHROUD'};write('profileReset_1_6_5',true);}
 const fa=n=>String(n).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]),mins=t=>{if(!t)return null;let [h,m]=t.split(':').map(Number);return h*60+m},time=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0'),duration=m=>fa(Math.floor(m/60))+' ساعت و '+fa(m%60)+' دقیقه';
 function selectFill(id,max){const target=$(id);if(!target)return;for(let i=0;i<=max;i++){let o=document.createElement('option');o.value=i;o.textContent=fa(String(i).padStart(2,'0'));target.append(o)}}selectFill('restH',14);selectFill('restM',59);
@@ -240,7 +240,7 @@ async function downloadBackup(payload,filename){
   return false;
  }
 }
-async function exportBackupFile(){try{const data=collectBackupData();if(!Object.keys(data).length)throw new Error('هنوز اطلاعاتی برای پشتیبان‌گیری ثبت نشده است.');const payload={app:'SAHROUD-GAMBEGAM',schema:1,exportedAt:new Date().toISOString(),appVersion:'1.6.5',data};await downloadBackup(payload,'SAHROUD-GamBeGam-Backup-'+today()+'.json')}catch(e){say('پشتیبان‌گیری انجام نشد: '+e.message)}}
+async function exportBackupFile(){try{const data=collectBackupData();if(!Object.keys(data).length)throw new Error('هنوز اطلاعاتی برای پشتیبان‌گیری ثبت نشده است.');const payload={app:'SAHROUD-GAMBEGAM',schema:1,exportedAt:new Date().toISOString(),appVersion:'1.6.6',data};await downloadBackup(payload,'SAHROUD-GamBeGam-Backup-'+today()+'.json')}catch(e){say('پشتیبان‌گیری انجام نشد: '+e.message)}}
 $('backupExport').onclick=exportBackupFile;
 $('backupImport').onclick=async()=>{try{if(window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.Plugins?.Filesystem){/* Android file picker is provided by the system chooser on input.click */} $('backupFile').click()}catch(e){say('بازکردن انتخاب‌گر فایل ناموفق بود: '+e.message)}};
 $('backupFile').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;let before=null;try{if(file.size>5*1024*1024)throw new Error('حجم فایل بیشتر از ۵ مگابایت است.');const payload=JSON.parse(await file.text());if(payload.app!=='SAHROUD-GAMBEGAM'||![1].includes(payload.schema)||!payload.data||typeof payload.data!=='object'||Array.isArray(payload.data))throw new Error('ساختار فایل پشتیبان معتبر نیست.');const entries=Object.entries(payload.data);if(!entries.length||entries.some(([k,v])=>!k.startsWith(key)||k.includes('_restoreSafety_')||typeof v!=='string'))throw new Error('فایل شامل داده نامعتبر یا متعلق به برنامه دیگری است.');for(const [,v] of entries){try{JSON.parse(v)}catch{throw new Error('یکی از داده‌های فایل خراب است؛ هیچ تغییری اعمال نشد.')}}if(!confirm('تعداد '+entries.length+' مورد اطلاعات از پشتیبان مورخ '+(payload.exportedAt||'نامشخص')+' بازیابی می‌شود. پیش از تغییر، وضعیت فعلی نیز به‌صورت ایمن نگهداری خواهد شد. ادامه می‌دهی؟'))return;before=collectBackupData();const safety={app:'SAHROUD-GAMBEGAM',schema:1,createdAt:new Date().toISOString(),data:before};localStorage.setItem(key+'restoreSafety_'+Date.now(),JSON.stringify(safety));try{for(const k of Object.keys(before))if(!(k in payload.data))localStorage.removeItem(k);for(const [k,v] of entries)localStorage.setItem(k,v)}catch(writeError){for(const k of Object.keys(payload.data))localStorage.removeItem(k);for(const [k,v] of Object.entries(before))localStorage.setItem(k,v);throw new Error('ذخیره اطلاعات کامل نشد؛ وضعیت قبلی بازگردانده شد. '+writeError.message)}name=read('name','');records=read('records',[]);audit=read('audit',[]);pin=read('pin','1405');identity=read('identity',{first:name,last:'',counselor:''});current=read('currentActivity',null);day=read('day_'+today(),{});loadDay();header();timeline();render();tick();say('بازیابی با موفقیت انجام شد. یک نسخه ایمنی از اطلاعات قبلی نیز نگهداری شد.',true)}catch(err){say('بازیابی انجام نشد: '+err.message)}finally{e.target.value=''}};
@@ -268,10 +268,10 @@ function tableHtml(date){
 }
 
 let latestDailyReport=null,latestReportDate=today();
-function reportFileName(date=latestReportDate){return 'SAHROUD-Daily-Report-'+date+'.html'}
+function reportFileName(date=latestReportDate){return 'SAHROUD-Daily-Report-'+date+(window.Capacitor?.isNativePlatform?.()?'.pdf':'.html')}
 function showReportActions(){
  const box=document.querySelector('section.on')?.id==='results'?$('reportFeedback'):$('feedback');if(!box)return;
- box.innerHTML='<strong>گزارش روزانه آماده است.</strong><div class="report-actions"><button type="button" id="saveDailyReport">ذخیره گزارش در پوشه</button><button type="button" class="alt" id="shareDailyReport">ارسال با برنامه‌های گوشی</button></div><p class="muted">در گوشی، برای انتخاب محل ذخیره می‌توانید از برنامه‌هایی مانند Files یا Drive در فهرست اشتراک‌گذاری استفاده کنید.</p>';
+ box.innerHTML='<strong>گزارش روزانه آماده است.</strong><div class="report-actions"><button type="button" id="saveDailyReport">ذخیره گزارش به‌صورت PDF</button><button type="button" class="alt" id="shareDailyReport">تهیه PDF برای ارسال</button></div><p class="muted">در نسخه اندروید، پنجره چاپ گوشی باز می‌شود؛ «ذخیره به‌صورت PDF» را انتخاب کن. سپس فایل PDF را از پوشه انتخابی با پیام‌رسان بفرست. در نسخه وب، فایل HTML دانلود می‌شود.</p>'
  box.classList.remove('hidden');
  $('saveDailyReport').onclick=saveDailyReportFile;
  $('shareDailyReport').onclick=shareDailyReportFile;
@@ -283,7 +283,11 @@ async function makeDailyReport(){
 async function saveDailyReportFile(){
  if(!latestDailyReport)return say('ابتدا گزارش روزانه را تهیه کنید.');
  const filename=reportFileName(),content=latestDailyReport;
- // بعضی مرورگرهای اندروید API را نشان می‌دهند اما اجرای آن را در این محیط مسدود می‌کنند.
+ if(window.Capacitor?.isNativePlatform?.()){
+  try{window.dispatchEvent(new CustomEvent('sahroud:print-pdf',{detail:{filename,content}}));return;}
+  catch(e){say('بازکردن پنجره PDF ناموفق بود: '+(e?.message||e));return;}
+ }
+ // بعضی مرورگرها API انتخاب محل ذخیره را پشتیبانی نمی‌کنند.
  // در این حالت به‌جای شکست عملیات، به دانلود استاندارد فایل برمی‌گردیم.
  if(window.showSaveFilePicker){
   try{
@@ -311,8 +315,8 @@ async function shareDailyReportFile(){
  const filename=reportFileName(),file=new File([latestDailyReport],filename,{type:'text/html'});
  try{
   if(window.Capacitor?.isNativePlatform?.()){
-   window.dispatchEvent(new CustomEvent('sahroud:share-file',{detail:{filename,content:latestDailyReport,mime:'text/html;charset=utf-8'}}));
-   say('فهرست برنامه‌های قابل استفاده برای ارسال گزارش باز می‌شود.',true);return;
+   window.dispatchEvent(new CustomEvent('sahroud:print-pdf',{detail:{filename,content:latestDailyReport}}));
+   return;
   }
   if(navigator.share&&(!navigator.canShare||navigator.canShare({files:[file]}))){
    await navigator.share({title:'گزارش روزانه گام‌به‌گام تا موفقیت',text:'گزارش روزانه دانش‌آموز',files:[file]});say('گزارش برای اشتراک‌گذاری تحویل گوشی شد.',true);return;
