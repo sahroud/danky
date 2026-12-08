@@ -359,8 +359,9 @@ jobs:
           BUILD_TOOLS="$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)"
           "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --verbose dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.4.apk
           BADGING="$("$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt" dump badging dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.4.apk)"
-          echo "$BADGING" | grep -F "package: name='ir.sahroud.gambegam' versionCode='22' versionName='1.6.4'"
+          echo "$BADGING" | grep -F "package: name='ir.sahroud.gambegam' versionCode='23' versionName='1.6.4'"
           unzip -p dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.4.apk assets/public/index.html > /tmp/gambegam-apk-index.html
+          cmp -s ../../index.html /tmp/gambegam-apk-index.html || (echo "::error::APK HTML is not byte-for-byte identical to source index.html"; exit 1)
           grep -F 'id="appVersion">نسخه ۱.۶.۴' /tmp/gambegam-apk-index.html
           grep -F "appVersion:'1.6.4'" /tmp/gambegam-apk-index.html
           if grep -F "appVersion:'1.6.2'" /tmp/gambegam-apk-index.html; then echo 'Old embedded app version found'; exit 1; fi
@@ -369,7 +370,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: To-SAHROUD-Step-by-Step-to-Success-v1.6.4-APK-and-HTML
-          path: step-by-step-success-preview/android/android/dist/SAHROUD-GamBeGam-v1.6.4.*
+          path: step-by-step-success-preview/android/android/dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.4.*
           if-no-files-found: error
           retention-days: 30
 
