@@ -371,7 +371,18 @@ jobs:
           BADGING="$("$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt" dump badging dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.4.apk)"
           echo "$BADGING" | grep -F "package: name='ir.sahroud.gambegam' versionCode='23' versionName='1.6.4'"
           unzip -p dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.4.apk assets/public/index.html > /tmp/gambegam-apk-index.html
-          cmp -s ../../index.html /tmp/gambegam-apk-index.html || (echo "::error::APK HTML is not byte-for-byte identical to source index.html"; exit 1)
+          python - <<'PY'
+          from pathlib import Path
+          source = Path("../../index.html").read_text(encoding="utf-8")
+          marker = "</body>"
+          bridge = '<script src="./android-bridge.bundle.js"></script>'
+          if marker not in source:
+              raise SystemExit("Source HTML has no closing body tag")
+          if "android-bridge.bundle.js" not in source:
+              source = source.replace(marker, bridge + marker, 1)
+          Path("/tmp/gambegam-expected-android-index.html").write_text(source, encoding="utf-8")
+          PY
+          cmp -s /tmp/gambegam-expected-android-index.html /tmp/gambegam-apk-index.html || (echo "::error::APK HTML does not match the exact 1.6.4 source plus required Android bridge"; exit 1)
           grep -F 'id="appVersion">نسخه ۱.۶.۴' /tmp/gambegam-apk-index.html
           grep -F "appVersion:'1.6.4'" /tmp/gambegam-apk-index.html
           if grep -F "appVersion:'1.6.2'" /tmp/gambegam-apk-index.html; then echo 'Old embedded app version found'; exit 1; fi
