@@ -166,7 +166,7 @@ async function downloadBackup(payload,filename){
   const blob=new Blob([content],{type:mime});
   const url=URL.createObjectURL(blob);
   say('فایل آماده شد. اگر دانلود خودکار انجام نشد، روی پیوند زیر بزن:');
-  const feedback=$('feedback');
+  const feedback=document.querySelector('section.on')?.id==='settings'?$('appNotice'):$('feedback');
   if(feedback){
    const link=document.createElement('a');
    link.href=url;link.download=filename;link.textContent='⬇ دریافت فایل '+filename;
