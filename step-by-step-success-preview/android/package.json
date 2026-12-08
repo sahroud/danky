@@ -4,7 +4,7 @@
   "private": true,
   "description": "SAHROUD Gam-be-Gam Android wrapper",
   "scripts": {
-    "copyweb": "mkdir -p www && cp ../index.html ../manifest.webmanifest ../sw.js ../icon.svg www/",
+    "copyweb": "mkdir -p www && cp ../index.html ../manifest.webmanifest ../sw.js ../icon.svg ../privacy.html www/",
     "sync": "npm run copyweb && cap sync android"
   },
   "dependencies": {
