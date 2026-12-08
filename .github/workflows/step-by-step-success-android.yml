@@ -292,8 +292,8 @@ jobs:
           p=Path("android/app/build.gradle")
           s=p.read_text(encoding="utf-8")
           import re
-          s,n=re.subn(r'versionCode\s+\d+', 'versionCode 17', s, count=1)
-          s2,n2=re.subn(r"versionName\s+['\"][^'\"]+['\"]", 'versionName "1.6.0"', s, count=1)
+          s,n=re.subn(r'versionCode\s+\d+', 'versionCode 18', s, count=1)
+          s2,n2=re.subn(r"versionName\s+['\"][^'\"]+['\"]", 'versionName "1.6.1"', s, count=1)
           if n==0 or n2==0:
               raise SystemExit("Could not safely update Android versionCode/versionName")
           p.write_text(s2,encoding="utf-8")
@@ -331,32 +331,32 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon clean assembleRelease
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/SAHROUD-GamBeGam-v1.6.0.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/SAHROUD-GamBeGam-v1.6.1.apk
 
       - name: Verify APK package and signature
         working-directory: step-by-step-success-preview/android/android
         shell: bash
         run: |
           BUILD_TOOLS="$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)"
-          "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --verbose dist/SAHROUD-GamBeGam-v1.6.0.apk
-          "$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt" dump badging dist/SAHROUD-GamBeGam-v1.6.0.apk | grep -E "package: name='ir.sahroud.gambegam'|application-label:"
+          "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --verbose dist/SAHROUD-GamBeGam-v1.6.1.apk
+          "$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt" dump badging dist/SAHROUD-GamBeGam-v1.6.1.apk | grep -E "package: name='ir.sahroud.gambegam'|application-label:"
 
       - name: Upload signed APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SAHROUD-GamBeGam-v1.6.0-APK
-          path: step-by-step-success-preview/android/android/dist/SAHROUD-GamBeGam-v1.6.0.apk
+          name: SAHROUD-GamBeGam-v1.6.1-APK
+          path: step-by-step-success-preview/android/android/dist/SAHROUD-GamBeGam-v1.6.1.apk
           if-no-files-found: error
           retention-days: 30
 
       - name: Publish signed APK release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: gam-be-gam-v1.6.0
+          tag_name: gam-be-gam-v1.6.1
           name: SAHROUD گام‌به‌گام تا موفقیت نسخه ۱.۶.۰
           body: |
             نسخه ۱.۶.۰ بر پایه آخرین نسخه وب‌اپ و با شناسه بسته و کلید امضای ثابت SAHROUD ساخته شده است.
             قبل از انتشار عمومی، نصب به‌روزرسانی روی نسخه قبلی و عملکرد اعلان‌ها باید روی دستگاه واقعی آزمایش شود.
-          files: step-by-step-success-preview/android/android/dist/SAHROUD-GamBeGam-v1.6.0.apk
+          files: step-by-step-success-preview/android/android/dist/SAHROUD-GamBeGam-v1.6.1.apk
           fail_on_unmatched_files: true
           make_latest: true
