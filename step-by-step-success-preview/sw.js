@@ -1,4 +1,4 @@
-const CACHE='sahroud-gam-be-gam-preview-v16';
+const CACHE='sahroud-gam-be-gam-preview-v17';
 const CACHE_PREFIX='sahroud-gam-be-gam-preview-';
 const FILES=['./','./index.html','./manifest.webmanifest','./icon.svg','./lengdampaei-promo.jpg'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)).then(()=>self.skipWaiting())));
