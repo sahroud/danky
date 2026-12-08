@@ -5,7 +5,9 @@ import { Share } from '@capacitor/share';
 import { registerPlugin } from '@capacitor/core';
 
 const AlarmSoundPicker = registerPlugin('AlarmSoundPicker');
+const ReportPdf = registerPlugin('ReportPdf');
 window.SAHROUDAlarmSoundPicker = AlarmSoundPicker;
+window.SAHROUDReportPdf = ReportPdf;
 
 const PREFIX_MIN = 21000;
 const PREFIX_MAX = 21999;
@@ -216,6 +218,25 @@ function start() {
     }
   });
   window.addEventListener('sahroud:share-file', event => { shareTextFile(event.detail); });
+  window.addEventListener('sahroud:print-pdf', async event => {
+    const status = document.getElementById('appNotice') || document.getElementById('feedback');
+    try {
+      await ReportPdf.printPdf({
+        html: String(event.detail?.content || ''),
+        filename: String(event.detail?.filename || 'SAHROUD-Daily-Report.pdf')
+      });
+      if (status) {
+        status.textContent = 'پنجره چاپ اندروید باز شد؛ در فهرست چاپگرها گزینه «ذخیره به‌صورت PDF» را انتخاب و محل ذخیره را تعیین کن. پس از ذخیره می‌توانی همان PDF را از Files برای پیام‌رسان بفرستی.';
+        status.classList.remove('hidden');
+      }
+    } catch (error) {
+      console.error('PDF creation failed:', error);
+      if (status) {
+        status.textContent = 'تهیه PDF انجام نشد: ' + (error?.message || error);
+        status.classList.remove('hidden');
+      }
+    }
+  });
   window.addEventListener('sahroud:exit-app', async () => {
     try { await App.exitApp(); }
     catch (error) { console.error('Could not close the app:', error); }
