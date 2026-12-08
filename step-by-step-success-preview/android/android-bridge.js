@@ -48,7 +48,7 @@ function getPhaseTasks() {
     if (end.getTime() <= Date.now() + 5000) return result;
     if (current.phase === 'studying') {
       result.push({ label: 'پایان زمان مطالعه', at: end });
-      const restEnd = new Date(end.getTime() + Math.max(1, Number(current.breakMinutes) || 15) * 60000);
+      const restEnd = new Date(Number.isFinite(current.plannedRestEndAt) ? current.plannedRestEndAt : end.getTime() + Math.max(1, Number(current.breakMinutes) || 15) * 60000);
       result.push({ label: 'پایان زمان استراحت', at: restEnd });
     } else if (current.phase === 'resting') {
       result.push({ label: 'پایان زمان استراحت', at: end });
