@@ -1,0 +1,10 @@
+{
+  "appId": "ir.sahroud.gambegam",
+  "appName": "گام‌به‌گام تا موفقیت",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  }
+}
