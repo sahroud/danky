@@ -1,0 +1,353 @@
+name: Build SAHROUD Gam-be-Gam Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'step-by-step-success-preview/**'
+      - '.github/workflows/step-by-step-success-android.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gam-be-gam-android-release
+  cancel-in-progress: false
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+    steps:
+      - name: Checkout latest main app
+        uses: actions/checkout@v4
+
+      - name: Verify persistent release signing secrets
+        shell: bash
+        run: |
+          test -n "$ANDROID_KEYSTORE_BASE64" || (echo "::error::ANDROID_KEYSTORE_BASE64 is missing"; exit 1)
+          test -n "$ANDROID_KEYSTORE_PASSWORD" || (echo "::error::ANDROID_KEYSTORE_PASSWORD is missing"; exit 1)
+          test -n "$ANDROID_KEY_ALIAS" || (echo "::error::ANDROID_KEY_ALIAS is missing"; exit 1)
+          test -n "$ANDROID_KEY_PASSWORD" || (echo "::error::ANDROID_KEY_PASSWORD is missing"; exit 1)
+          echo "All four release-signing secrets are available (values are not displayed)."
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Capacitor dependencies
+        working-directory: step-by-step-success-preview/android
+        run: npm install
+
+      - name: Create Android project and bundle current web app
+        working-directory: step-by-step-success-preview/android
+        shell: bash
+        run: |
+          npm run copyweb
+          npx cap add android
+          mkdir -p android/app/src/main/res/raw android/app/src/main/java/ir/sahroud/gambegam
+          npx esbuild android-bridge.js --bundle --platform=browser --format=iife --outfile=www/android-bridge.bundle.js
+          python - <<'PY'
+          from pathlib import Path
+          p = Path("www/index.html")
+          s = p.read_text(encoding="utf-8")
+          marker = "</body>"
+          if marker not in s:
+              raise SystemExit("index.html has no closing body tag")
+          if "android-bridge.bundle.js" not in s:
+              s = s.replace(marker, '<script src="./android-bridge.bundle.js"></script>' + marker, 1)
+          p.write_text(s, encoding="utf-8")
+          PY
+          cat > android/app/src/main/java/ir/sahroud/gambegam/AlarmSoundPickerPlugin.kt <<'KOTLIN'
+          package ir.sahroud.gambegam
+
+          import android.app.Activity
+          import android.app.NotificationChannel
+          import android.content.Context
+          import android.content.Intent
+          import android.media.AudioAttributes
+          import android.media.RingtoneManager
+          import android.net.Uri
+          import android.os.Build
+          import android.provider.OpenableColumns
+          import com.getcapacitor.ActivityResult
+          import com.getcapacitor.JSObject
+          import com.getcapacitor.Plugin
+          import com.getcapacitor.PluginCall
+          import com.getcapacitor.PluginMethod
+          import com.getcapacitor.annotation.ActivityCallback
+          import com.getcapacitor.annotation.CapacitorPlugin
+
+          @CapacitorPlugin(name = "AlarmSoundPicker")
+          class AlarmSoundPickerPlugin : Plugin() {
+              @PluginMethod
+              fun pickPhoneAlarm(call: PluginCall) {
+                  val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                      putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                      putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                      putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                      putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "انتخاب زنگ هشدار")
+                      putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI,
+                          RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_ALARM)
+                              ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM))
+                  }
+                  startActivityForResult(call, intent, "phoneAlarmResult")
+              }
+
+              @ActivityCallback
+              private fun phoneAlarmResult(call: PluginCall, result: ActivityResult) {
+                  if (result.resultCode != Activity.RESULT_OK) {
+                      call.reject("انتخاب زنگ لغو شد.")
+                      return
+                  }
+                  val data = result.data
+                  val uri = if (Build.VERSION.SDK_INT >= 33) {
+                      data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
+                  } else {
+                      @Suppress("DEPRECATION")
+                      data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI) as? Uri
+                  } ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                  resolvePicked(call, uri, "زنگ گوشی")
+              }
+
+              @PluginMethod
+              fun pickAudioFile(call: PluginCall) {
+                  val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                      addCategory(Intent.CATEGORY_OPENABLE)
+                      type = "audio/*"
+                      addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                  }
+                  startActivityForResult(call, intent, "audioFileResult")
+              }
+
+              @ActivityCallback
+              private fun audioFileResult(call: PluginCall, result: ActivityResult) {
+                  if (result.resultCode != Activity.RESULT_OK) {
+                      call.reject("انتخاب فایل لغو شد.")
+                      return
+                  }
+                  val uri = result.data?.data
+                  if (uri == null) {
+                      call.reject("نشانی فایل صوتی دریافت نشد.")
+                      return
+                  }
+                  try {
+                      val flags = result.data?.flags ?: Intent.FLAG_GRANT_READ_URI_PERMISSION
+                      context.contentResolver.takePersistableUriPermission(uri, flags and Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                  } catch (_: Exception) { }
+                  resolvePicked(call, uri, "فایل صوتی")
+              }
+
+              private fun resolvePicked(call: PluginCall, uri: Uri, fallbackTitle: String) {
+                  val title = try {
+                      RingtoneManager.getRingtone(context, uri)?.getTitle(context)
+                          ?: queryDisplayName(uri) ?: fallbackTitle
+                  } catch (_: Exception) {
+                      queryDisplayName(uri) ?: fallbackTitle
+                  }
+                  call.resolve(JSObject().put("uri", uri.toString()).put("title", title))
+              }
+
+              private fun queryDisplayName(uri: Uri): String? {
+                  return try {
+                      context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                          if (cursor.moveToFirst()) cursor.getString(0) else null
+                      }
+                  } catch (_: Exception) { null }
+              }
+
+              @PluginMethod
+              fun createAlarmChannel(call: PluginCall) {
+                  if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                      call.resolve(JSObject().put("fallback", true))
+                      return
+                  }
+                  val channelId = call.getString("channelId") ?: run {
+                      call.reject("شناسه کانال اعلان نامعتبر است.")
+                      return
+                  }
+                  val soundText = call.getString("soundUri")
+                  val defaultAlarm = call.getBoolean("defaultAlarm") ?: false
+                  val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+                  if (manager.getNotificationChannel(channelId) != null) {
+                      call.resolve(JSObject().put("channelId", channelId).put("fallback", false))
+                      return
+                  }
+                  try {
+                      val uri = if (defaultAlarm) {
+                          RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                              ?: throw IllegalArgumentException("زنگ پیش‌فرض هشدار گوشی در دسترس نیست.")
+                      } else Uri.parse(soundText ?: "")
+                      RingtoneManager.getRingtone(context, uri)
+                          ?: throw IllegalArgumentException("قالب این فایل صوتی پشتیبانی نمی‌شود.")
+                      context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { }
+                          ?: throw IllegalArgumentException("فایل صوتی در دسترس نیست.")
+                      val attrs = AudioAttributes.Builder()
+                          .setUsage(AudioAttributes.USAGE_ALARM)
+                          .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                          .build()
+                      val channel = NotificationChannel(channelId, "زنگ انتخابی برنامه", android.app.NotificationManager.IMPORTANCE_HIGH).apply {
+                          description = "صدای انتخاب‌شده برای یادآورهای برنامه"
+                          enableVibration(true)
+                          setSound(uri, attrs)
+                      }
+                      manager.createNotificationChannel(channel)
+                      call.resolve(JSObject().put("channelId", channelId).put("fallback", false))
+                  } catch (error: Exception) {
+                      call.resolve(JSObject().put("fallback", true).put("reason", error.message ?: "sound unavailable"))
+                  }
+              }
+          }
+          KOTLIN
+          cat > android/app/src/main/java/ir/sahroud/gambegam/MainActivity.kt <<'KOTLIN'
+          package ir.sahroud.gambegam
+
+          import android.os.Bundle
+          import com.getcapacitor.BridgeActivity
+
+          class MainActivity : BridgeActivity() {
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  registerPlugin(AlarmSoundPickerPlugin::class.java)
+                  super.onCreate(savedInstanceState)
+              }
+          }
+          KOTLIN
+          python - <<'PY'
+          import math, struct, wave
+          from pathlib import Path
+          rate = 44100
+          notes = [(659.25, .16), (783.99, .16), (987.77, .16), (1174.66, .30)]
+          samples = []
+          for frequency, duration in notes:
+              for i in range(int(rate * duration)):
+                  t = i / rate
+                  fade = min(1.0, t / .018, max(0.0, (duration - t) / .045))
+                  tone = math.sin(2 * math.pi * frequency * t) + .18 * math.sin(4 * math.pi * frequency * t)
+                  samples.append(tone * fade)
+              samples.extend([0.0] * int(rate * .025))
+          peak = max(abs(x) for x in samples) or 1.0
+          for level in (25, 50, 75, 100):
+              path = Path(f"android/app/src/main/res/raw/notification_{level}.wav")
+              with wave.open(str(path), "wb") as wav:
+                  wav.setnchannels(1)
+                  wav.setsampwidth(2)
+                  wav.setframerate(rate)
+                  frames = (struct.pack("<h", int(max(-1, min(1, x / peak * (.72 * level / 100))) * 32767)) for x in samples)
+                  wav.writeframes(b"".join(frames))
+          PY
+          npx cap sync android
+
+      - name: Set app version and launcher icon
+        working-directory: step-by-step-success-preview/android
+        run: |
+          python -m pip install --quiet pillow
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image, ImageDraw
+          import math
+          grad = Image.new("RGBA", (512,512), (7,105,75,255))
+          d = ImageDraw.Draw(grad)
+          for y in range(512):
+              c = int(18 + 24*y/512)
+              d.line((0,y,512,y), fill=(5,c+85,c,255))
+          d.rounded_rectangle((24,24,488,488), radius=112, outline=(255,255,255,55), width=4)
+          # Rising sun
+          d.ellipse((328,76,430,178), fill=(255,211,105,255))
+          # Open book base
+          d.polygon([(90,356),(245,385),(245,435),(90,400)], fill=(255,255,255,255))
+          d.polygon([(245,385),(422,345),(422,390),(245,435)], fill=(230,249,241,255))
+          d.line((245,385,245,435), fill=(8,105,76,255), width=7)
+          # Ascending path / steps
+          d.polygon([(96,330),(96,286),(166,286),(166,244),(236,244),(236,202),(306,202),(306,160),(376,160),(376,202),(330,202),(330,244),(260,244),(260,286),(190,286),(190,330)], fill=(255,255,255,255))
+          d.ellipse((355,68,403,116), fill=(255,239,190,255))
+          root=Path("android/app/src/main/res")
+          for folder,size in [("mipmap-mdpi",48),("mipmap-hdpi",72),("mipmap-xhdpi",96),("mipmap-xxhdpi",144),("mipmap-xxxhdpi",192)]:
+              p=root/folder; p.mkdir(parents=True,exist_ok=True)
+              grad.resize((size,size),Image.Resampling.LANCZOS).save(p/"ic_launcher.png")
+          (root/"values").mkdir(exist_ok=True)
+          (root/"values"/"ic_launcher_background.xml").write_text('<resources><color name="ic_launcher_background">#087B58</color></resources>',encoding="utf-8")
+          (root/"mipmap-anydpi-v26").mkdir(parents=True,exist_ok=True)
+          (root/"mipmap-anydpi-v26"/"ic_launcher.xml").write_text('<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@color/ic_launcher_background"/><foreground android:drawable="@mipmap/ic_launcher"/></adaptive-icon>',encoding="utf-8")
+          p=Path("android/app/build.gradle")
+          s=p.read_text(encoding="utf-8")
+          import re
+          s,n=re.subn(r'versionCode\\s+\\d+', 'versionCode 17', s, count=1)
+          s2,n2=re.subn(r"versionName\\s+['\"][^'\"]+['\"]", 'versionName "1.6.0"', s, count=1)
+          if n==0 or n2==0:
+              raise SystemExit("Could not safely update Android versionCode/versionName")
+          p.write_text(s2,encoding="utf-8")
+          PY
+
+      - name: Decode the existing SAHROUD release key
+        working-directory: step-by-step-success-preview/android/android
+        shell: bash
+        run: |
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > app/sahroud-release.keystore
+          test -s app/sahroud-release.keystore
+          cat >> app/build.gradle <<'GRADLE'
+
+          android {
+              signingConfigs {
+                  release {
+                      storeFile file("sahroud-release.keystore")
+                      storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                      keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.release
+                      minifyEnabled false
+                  }
+              }
+          }
+          GRADLE
+
+      - name: Build signed release APK
+        working-directory: step-by-step-success-preview/android/android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon clean assembleRelease
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk dist/SAHROUD-GamBeGam-v1.6.0.apk
+
+      - name: Verify APK package and signature
+        working-directory: step-by-step-success-preview/android/android
+        shell: bash
+        run: |
+          BUILD_TOOLS="$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)"
+          "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --verbose dist/SAHROUD-GamBeGam-v1.6.0.apk
+          "$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt" dump badging dist/SAHROUD-GamBeGam-v1.6.0.apk | grep -E "package: name='ir.sahroud.gambegam'|application-label:"
+
+      - name: Upload signed APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SAHROUD-GamBeGam-v1.6.0-APK
+          path: step-by-step-success-preview/android/android/dist/SAHROUD-GamBeGam-v1.6.0.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish signed APK release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: gam-be-gam-v1.6.0
+          name: SAHROUD گام‌به‌گام تا موفقیت نسخه ۱.۶.۰
+          body: |
+            نسخه ۱.۶.۰ بر پایه آخرین نسخه وب‌اپ و با شناسه بسته و کلید امضای ثابت SAHROUD ساخته شده است.
+            قبل از انتشار عمومی، نصب به‌روزرسانی روی نسخه قبلی و عملکرد اعلان‌ها باید روی دستگاه واقعی آزمایش شود.
+          files: step-by-step-success-preview/android/android/dist/SAHROUD-GamBeGam-v1.6.0.apk
+          fail_on_unmatched_files: true
+          make_latest: true
