@@ -345,7 +345,7 @@ jobs:
       - name: Upload signed APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SAHROUD-GamBeGam-v1.6.2-APK-and-HTML
+          name: SAHROUD-GamBeGam-v1.6.3-APK-and-HTML
           path: step-by-step-success-preview/android/android/dist/SAHROUD-GamBeGam-v1.6.2.*
           if-no-files-found: error
           retention-days: 30
@@ -354,7 +354,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: gam-be-gam-v1.6.3
-          name: SAHROUD گام‌به‌گام تا موفقیت نسخه ۱.۶.۲
+          name: SAHROUD گام‌به‌گام تا موفقیت نسخه ۱.۶.۳
           body: |
             نسخه ۱.۶.۲ بر پایه فایل HTML هم‌نسخه و با شناسه بسته و کلید امضای ثابت SAHROUD ساخته شده است. فایل HTML دقیق همین انتشار نیز همراه APK ارائه شده است.
             قبل از انتشار عمومی، نصب به‌روزرسانی روی نسخه قبلی و عملکرد اعلان‌ها باید روی دستگاه واقعی آزمایش شود.
