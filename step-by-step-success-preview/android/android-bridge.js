@@ -218,23 +218,34 @@ function start() {
     }
   });
   window.addEventListener('sahroud:share-file', event => { shareTextFile(event.detail); });
-  window.addEventListener('sahroud:print-pdf', async event => {
-    const status = document.getElementById('appNotice') || document.getElementById('feedback');
+  const reportStatus = () => document.getElementById('appNotice') || document.getElementById('feedback');
+  window.addEventListener('sahroud:save-pdf', async event => {
+    const status = reportStatus();
     try {
-      await ReportPdf.printPdf({
+      const result = await ReportPdf.savePdf({
         html: String(event.detail?.content || ''),
         filename: String(event.detail?.filename || 'SAHROUD-Daily-Report.pdf')
       });
       if (status) {
-        status.textContent = 'پنجره چاپ اندروید باز شد؛ در فهرست چاپگرها گزینه «ذخیره به‌صورت PDF» را انتخاب و محل ذخیره را تعیین کن. پس از ذخیره می‌توانی همان PDF را از Files برای پیام‌رسان بفرستی.';
+        status.textContent = 'گزارش PDF با موفقیت در پوشه انتخاب‌شده ذخیره شد.';
         status.classList.remove('hidden');
       }
     } catch (error) {
-      console.error('PDF creation failed:', error);
-      if (status) {
-        status.textContent = 'تهیه PDF انجام نشد: ' + (error?.message || error);
-        status.classList.remove('hidden');
-      }
+      console.error('PDF save failed:', error);
+      if (status) { status.textContent = 'ذخیره PDF انجام نشد: ' + (error?.message || error); status.classList.remove('hidden'); }
+    }
+  });
+  window.addEventListener('sahroud:share-pdf', async event => {
+    const status = reportStatus();
+    try {
+      await ReportPdf.sharePdf({
+        html: String(event.detail?.content || ''),
+        filename: String(event.detail?.filename || 'SAHROUD-Daily-Report.pdf')
+      });
+      if (status) { status.textContent = 'فایل PDF برای اشتراک‌گذاری آماده شد.'; status.classList.remove('hidden'); }
+    } catch (error) {
+      console.error('PDF share failed:', error);
+      if (status) { status.textContent = 'ارسال PDF انجام نشد: ' + (error?.message || error); status.classList.remove('hidden'); }
     }
   });
   window.addEventListener('sahroud:exit-app', async () => {
