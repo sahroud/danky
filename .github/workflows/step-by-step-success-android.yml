@@ -101,7 +101,7 @@ jobs:
           if re.search(r'<string name="app_name">', s):
               s = re.sub(r'<string name="app_name">.*?</string>', '<string name="app_name">To SAHROUD Step by Step to Success</string>', s, count=1, flags=re.S)
           else:
-              s = s.replace('</resources>', '<string name="app_name">To SAHROUD Step by Step to Success</string>\\n</resources>')
+              s = s.replace('</resources>', '<string name="app_name">To SAHROUD Step by Step to Success</string>\n</resources>')
           strings.write_text(s, encoding="utf-8")
           PY
           cat > android/app/src/main/java/ir/sahroud/gambegam/AlarmSoundPickerPlugin.kt <<'KOTLIN'
