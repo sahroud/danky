@@ -60,28 +60,58 @@ jobs:
           npx cap add android
           python - <<'PY'
           from pathlib import Path
-          import re
-          p = Path("android/app/src/main/AndroidManifest.xml")
-          s = p.read_text(encoding="utf-8")
-          if 'xmlns:android=' not in s:
-              s = re.sub(r'<manifest\b', '<manifest xmlns:android="http://schemas.android.com/apk/res/android"', s, count=1)
-          permission = '<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />'
-          if 'android.permission.SCHEDULE_EXACT_ALARM' not in s:
-              s = re.sub(r'<application\b', permission + '\n    <application', s, count=1)
-          if 'android:allowBackup="false"' not in s:
-              s = re.sub(r'<application\b', '<application android:allowBackup="false" android:fullBackupContent="false"', s, count=1)
-          if 'android:label="@string/app_name"' not in s:
-              s = re.sub(r'<application\b', '<application android:label="@string/app_name"', s, count=1)
-          p.write_text(s, encoding="utf-8")
-          provider = '''\n        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.fileprovider" android:exported="false" android:grantUriPermissions="true">\n            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/report_file_paths" />\n        </provider>\n'''
-          if "androidx.core.content.FileProvider" not in s:
-              s = s.replace("</application>", provider + "    </application>")
-              p.write_text(s, encoding="utf-8")
+          import xml.etree.ElementTree as ET
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          android_ns = "http://schemas.android.com/apk/res/android"
+          ET.register_namespace("android", android_ns)
+          tree = ET.parse(manifest)
+          root = tree.getroot()
+          if root.tag != "manifest":
+              raise SystemExit("AndroidManifest.xml root element is not <manifest>")
+
+          def attr(name):
+              return "{" + android_ns + "}" + name
+
+          if not any(node.tag == "uses-permission" and node.get(attr("name")) == "android.permission.SCHEDULE_EXACT_ALARM" for node in root):
+              permission = ET.Element("uses-permission")
+              permission.set(attr("name"), "android.permission.SCHEDULE_EXACT_ALARM")
+              app_index = next((i for i, node in enumerate(root) if node.tag == "application"), len(root))
+              root.insert(app_index, permission)
+
+          application = root.find("application")
+          if application is None:
+              raise SystemExit("AndroidManifest.xml has no <application> element")
+          application.set(attr("allowBackup"), "false")
+          application.set(attr("fullBackupContent"), "false")
+          application.set(attr("label"), "@string/app_name")
+
+          provider_name = "androidx.core.content.FileProvider"
+          if not any(node.tag == "provider" and node.get(attr("name")) == provider_name for node in application):
+              provider = ET.SubElement(application, "provider")
+              provider.set(attr("name"), provider_name)
+              provider.set(attr("authorities"), "${applicationId}.fileprovider")
+              provider.set(attr("exported"), "false")
+              provider.set(attr("grantUriPermissions"), "true")
+              metadata = ET.SubElement(provider, "meta-data")
+              metadata.set(attr("name"), "android.support.FILE_PROVIDER_PATHS")
+              metadata.set(attr("resource"), "@xml/report_file_paths")
+
+          ET.indent(tree, space="    ")
+          tree.write(manifest, encoding="utf-8", xml_declaration=True)
+          # Parse the exact output again before Gradle sees it.
+          ET.parse(manifest)
+
           paths = Path("android/app/src/main/res/xml")
           paths.mkdir(parents=True, exist_ok=True)
-          (paths / "report_file_paths.xml").write_text('''<?xml version="1.0" encoding="utf-8"?>\n<paths xmlns:android="http://schemas.android.com/apk/res/android"><cache-path name="reports" path="reports/" /></paths>\n''', encoding="utf-8")
+          (paths / "report_file_paths.xml").write_text(
+              '<?xml version="1.0" encoding="utf-8"?>\\n'
+              '<paths xmlns:android="http://schemas.android.com/apk/res/android">'
+              '<cache-path name="reports" path="reports/" /></paths>\\n',
+              encoding="utf-8"
+          )
           PY
-          mkdir -p android/app/src/main/res/raw android/app/src/main/java/ir/sahroud/gambegam
+          mkdir -p android/app/src/main/res/raw          mkdir -p android/app/src/main/res/raw android/app/src/main/java/ir/sahroud/gambegam
           npx esbuild android-bridge.js --bundle --platform=browser --format=iife --outfile=www/android-bridge.bundle.js
           python - <<'PY'
           from pathlib import Path
@@ -394,7 +424,7 @@ jobs:
                                               adapter.onWrite(arrayOf(PageRange.ALL_PAGES), descriptor, CancellationSignal(), object : PrintDocumentAdapter.WriteResultCallback() {
                                                   override fun onWriteFinished(pages: Array<out PageRange>) {
                                                       try { descriptor.close() } catch (_: Exception) { }
-                                                      web.destroy()
+                                                      disposeWebView()
                                                       if (!output.exists() || output.length() < 500L) {
                                                           output.delete()
                                                           call.reject("فایل PDF ساخته شد اما محتوای آن خالی است.")
@@ -403,30 +433,30 @@ jobs:
                                                   override fun onWriteFailed(error: CharSequence?) {
                                                       try { descriptor.close() } catch (_: Exception) { }
                                                       output.delete()
-                                                      web.destroy()
+                                                      disposeWebView()
                                                       call.reject("تولید PDF ناموفق بود: " + (error?.toString() ?: "خطای چاپ"))
                                                   }
                                                   override fun onWriteCancelled() {
                                                       try { descriptor.close() } catch (_: Exception) { }
                                                       output.delete()
-                                                      web.destroy()
+                                                      disposeWebView()
                                                       call.reject("تولید PDF لغو شد.")
                                                   }
                                               })
                                           } catch (error: Exception) {
                                               output.delete()
-                                              web.destroy()
+                                              disposeWebView()
                                               call.reject("آماده‌سازی فایل PDF ناموفق بود: " + (error.message ?: ""))
                                           }
                                       }
                                       override fun onLayoutFailed(error: CharSequence?) {
                                           output.delete()
-                                          web.destroy()
+                                          disposeWebView()
                                           call.reject("صفحه‌آرایی PDF ناموفق بود: " + (error?.toString() ?: ""))
                                       }
                                   }, Bundle())
                               } catch (error: Exception) {
-                                  web.destroy()
+                                  disposeWebView()
                                   call.reject("ساخت گزارش PDF ناموفق بود: " + (error.message ?: ""))
                               }
                           }
@@ -569,7 +599,7 @@ jobs:
           BUILD_TOOLS="$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)"
           "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --verbose dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.8.apk
           BADGING="$("$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt" dump badging dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.8.apk)"
-          echo "$BADGING" | grep -F "package: name='ir.sahroud.gambegam' versionCode='26' versionName='1.6.8'"
+          echo "$BADGING" | grep -F "package: name='ir.sahroud.gambegam' versionCode='27' versionName='1.6.8'"
           unzip -p dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.8.apk assets/public/index.html > /tmp/gambegam-apk-index.html
           python - <<'PY'
           from pathlib import Path
