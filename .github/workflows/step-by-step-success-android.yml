@@ -104,12 +104,17 @@ jobs:
 
           paths = Path("android/app/src/main/res/xml")
           paths.mkdir(parents=True, exist_ok=True)
-          (paths / "report_file_paths.xml").write_text(
-              '<?xml version="1.0" encoding="utf-8"?>\\n'
-              '<paths xmlns:android="http://schemas.android.com/apk/res/android">'
-              '<cache-path name="reports" path="reports/" /></paths>\\n',
-              encoding="utf-8"
+          paths_root = ET.Element("paths")
+          paths_root.set("xmlns:android", android_ns)
+          cache_path = ET.SubElement(paths_root, "cache-path")
+          cache_path.set(attr("name"), "reports")
+          cache_path.set(attr("path"), "reports/")
+          ET.ElementTree(paths_root).write(
+              paths / "report_file_paths.xml",
+              encoding="utf-8",
+              xml_declaration=True
           )
+          ET.parse(paths / "report_file_paths.xml")
           PY
           mkdir -p android/app/src/main/res/raw          mkdir -p android/app/src/main/res/raw android/app/src/main/java/ir/sahroud/gambegam
           npx esbuild android-bridge.js --bundle --platform=browser --format=iife --outfile=www/android-bridge.bundle.js
@@ -589,7 +594,7 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon clean assembleRelease
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.8.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/گام-به-گام-تا-موفقیت-v1.6.8.apk
           cp ../../index.html dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.8.html
 
       - name: Verify APK package and signature
@@ -597,10 +602,10 @@ jobs:
         shell: bash
         run: |
           BUILD_TOOLS="$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)"
-          "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --verbose dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.8.apk
-          BADGING="$("$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt" dump badging dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.8.apk)"
+          "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --verbose dist/گام-به-گام-تا-موفقیت-v1.6.8.apk
+          BADGING="$("$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt" dump badging dist/گام-به-گام-تا-موفقیت-v1.6.8.apk)"
           echo "$BADGING" | grep -F "package: name='ir.sahroud.gambegam' versionCode='27' versionName='1.6.8'"
-          unzip -p dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.8.apk assets/public/index.html > /tmp/gambegam-apk-index.html
+          unzip -p dist/گام-به-گام-تا-موفقیت-v1.6.8.apk assets/public/index.html > /tmp/gambegam-apk-index.html
           python - <<'PY'
           from pathlib import Path
           source = Path("../../index.html").read_text(encoding="utf-8")
@@ -634,7 +639,7 @@ jobs:
             نسخه ۱.۶.۸ بر پایه فایل HTML هم‌نسخه و با شناسه بسته و کلید امضای ثابت SAHROUD ساخته شده است. فایل HTML دقیق همین انتشار نیز همراه APK ارائه شده است.
             قبل از انتشار عمومی، نصب به‌روزرسانی روی نسخه قبلی و عملکرد اعلان‌ها باید روی دستگاه واقعی آزمایش شود.
           files: |
-            step-by-step-success-preview/android/android/dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.8.apk
+            step-by-step-success-preview/android/android/dist/گام-به-گام-تا-موفقیت-v1.6.8.apk
             step-by-step-success-preview/android/android/dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.8.html
           fail_on_unmatched_files: true
           make_latest: true
