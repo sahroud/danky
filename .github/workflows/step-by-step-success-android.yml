@@ -105,7 +105,6 @@ jobs:
           paths = Path("android/app/src/main/res/xml")
           paths.mkdir(parents=True, exist_ok=True)
           paths_root = ET.Element("paths")
-          paths_root.set("xmlns:android", android_ns)
           cache_path = ET.SubElement(paths_root, "cache-path")
           cache_path.set(attr("name"), "reports")
           cache_path.set(attr("path"), "reports/")
