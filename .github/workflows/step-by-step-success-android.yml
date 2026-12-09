@@ -639,7 +639,7 @@ jobs:
           cmp -s /tmp/gambegam-expected-android-index.html /tmp/gambegam-apk-index.html || (echo "::error::APK HTML does not match the exact 1.7.4 source plus required Android bridge"; exit 1)
           grep -F 'id="appVersion">نسخه ۱.۷.۴' /tmp/gambegam-apk-index.html
           grep -F 'function reportNotice(message,isError=false)' /tmp/gambegam-apk-index.html
-          grep -F 'ReportPdf' www/android-bridge.bundle.js
+          grep -F 'ReportPdf' ../www/android-bridge.bundle.js
           grep -F "appVersion:'1.7.4'" /tmp/gambegam-apk-index.html
           if grep -F "appVersion:'1.6.4'" /tmp/gambegam-apk-index.html; then echo 'Old embedded app version found'; exit 1; fi
 
