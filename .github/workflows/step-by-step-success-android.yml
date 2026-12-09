@@ -73,6 +73,13 @@ jobs:
           if 'android:label="@string/app_name"' not in s:
               s = re.sub(r'<application\\b', '<application android:label="@string/app_name"', s, count=1)
           p.write_text(s, encoding="utf-8")
+          provider = '''\n        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.fileprovider" android:exported="false" android:grantUriPermissions="true">\n            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/report_file_paths" />\n        </provider>\n'''
+          if "androidx.core.content.FileProvider" not in s:
+              s = s.replace("</application>", provider + "    </application>")
+              p.write_text(s, encoding="utf-8")
+          paths = Path("android/app/src/main/res/xml")
+          paths.mkdir(parents=True, exist_ok=True)
+          (paths / "report_file_paths.xml").write_text('''<?xml version="1.0" encoding="utf-8"?>\n<paths xmlns:android="http://schemas.android.com/apk/res/android"><cache-path name="reports" path="reports/" /></paths>\n''', encoding="utf-8")
           PY
           mkdir -p android/app/src/main/res/raw android/app/src/main/java/ir/sahroud/gambegam
           npx esbuild android-bridge.js --bundle --platform=browser --format=iife --outfile=www/android-bridge.bundle.js
@@ -241,62 +248,174 @@ jobs:
           cat > android/app/src/main/java/ir/sahroud/gambegam/ReportPdfPlugin.kt <<'KOTLIN'
           package ir.sahroud.gambegam
 
-          import android.content.Context
+          import android.app.Activity
+          import android.content.ClipData
+          import android.content.Intent
+          import android.os.Bundle
+          import android.os.CancellationSignal
+          import android.os.ParcelFileDescriptor
+          import android.print.PageRange
           import android.print.PrintAttributes
-          import android.print.PrintManager
+          import android.print.PrintDocumentAdapter
+          import android.print.PrintDocumentInfo
           import android.webkit.WebView
           import android.webkit.WebViewClient
+          import androidx.core.content.FileProvider
+          import com.getcapacitor.ActivityResult
           import com.getcapacitor.Plugin
           import com.getcapacitor.PluginCall
           import com.getcapacitor.PluginMethod
+          import com.getcapacitor.annotation.ActivityCallback
           import com.getcapacitor.annotation.CapacitorPlugin
+          import java.io.File
+          import java.io.FileInputStream
+          import java.io.FileOutputStream
 
           @CapacitorPlugin(name = "ReportPdf")
           class ReportPdfPlugin : Plugin() {
-              private var reportWebView: WebView? = null
+              private var pendingPdf: File? = null
 
               @PluginMethod
-              fun printPdf(call: PluginCall) {
+              fun savePdf(call: PluginCall) {
+                  generatePdf(call) { file ->
+                      pendingPdf = file
+                      val filename = call.getString("filename") ?: "SAHROUD-Daily-Report.pdf"
+                      val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                          addCategory(Intent.CATEGORY_OPENABLE)
+                          type = "application/pdf"
+                          putExtra(Intent.EXTRA_TITLE, filename.substringBeforeLast('.') + ".pdf")
+                      }
+                      startActivityForResult(call, intent, "savePdfResult")
+                  }
+              }
+
+              @ActivityCallback
+              private fun savePdfResult(call: PluginCall, result: ActivityResult) {
+                  if (result.resultCode != Activity.RESULT_OK) {
+                      pendingPdf?.delete()
+                      pendingPdf = null
+                      call.reject("ذخیره گزارش لغو شد؛ محل ذخیره انتخاب نشد.")
+                      return
+                  }
+                  val target = result.data?.data
+                  val source = pendingPdf
+                  if (target == null || source == null || !source.exists() || source.length() == 0L) {
+                      call.reject("فایل PDF یا محل ذخیره معتبر نیست.")
+                      return
+                  }
+                  try {
+                      context.contentResolver.openOutputStream(target, "w")?.use { output ->
+                          FileInputStream(source).use { input -> input.copyTo(output) }
+                      } ?: throw IllegalStateException("امکان نوشتن در محل انتخاب‌شده وجود ندارد.")
+                      source.delete()
+                      pendingPdf = null
+                      call.resolve(com.getcapacitor.JSObject().put("saved", true).put("uri", target.toString()))
+                  } catch (error: Exception) {
+                      call.reject("نوشتن فایل PDF ناموفق بود: " + (error.message ?: ""))
+                  }
+              }
+
+              @PluginMethod
+              fun sharePdf(call: PluginCall) {
+                  generatePdf(call) { file ->
+                      try {
+                          val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                          val send = Intent(Intent.ACTION_SEND).apply {
+                              type = "application/pdf"
+                              putExtra(Intent.EXTRA_STREAM, uri)
+                              clipData = ClipData.newUri(context.contentResolver, "گزارش روزانه PDF", uri)
+                              addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                          }
+                          activity.startActivity(Intent.createChooser(send, "ارسال گزارش روزانه"))
+                          call.resolve(com.getcapacitor.JSObject().put("shared", true))
+                      } catch (error: Exception) {
+                          file.delete()
+                          call.reject("باز کردن فهرست ارسال PDF ناموفق بود: " + (error.message ?: ""))
+                      }
+                  }
+              }
+
+              private fun generatePdf(call: PluginCall, onReady: (File) -> Unit) {
                   val html = call.getString("html")
                   if (html.isNullOrBlank()) {
                       call.reject("محتوای گزارش برای ساخت PDF خالی است.")
                       return
                   }
-                  val rawName = call.getString("filename") ?: "SAHROUD-Daily-Report"
-                  val jobName = rawName.substringBeforeLast('.').take(80)
+                  val rawName = call.getString("filename") ?: "SAHROUD-Daily-Report.pdf"
+                  val safeName = rawName.substringBeforeLast('.').replace(Regex("[^A-Za-z0-9._-]"), "_").take(70).ifBlank { "SAHROUD-Daily-Report" }
                   activity.runOnUiThread {
-                      try {
-                          reportWebView?.destroy()
-                          val view = WebView(context)
-                          reportWebView = view
-                          view.settings.defaultTextEncodingName = "UTF-8"
-                          view.settings.javaScriptEnabled = false
-                          view.setBackgroundColor(android.graphics.Color.WHITE)
-                          view.webViewClient = object : WebViewClient() {
-                              override fun onPageFinished(view: WebView, url: String?) {
-                                  try {
-                                      val manager = context.getSystemService(Context.PRINT_SERVICE) as PrintManager
-                                      val adapter = view.createPrintDocumentAdapter(jobName)
-                                      val attributes = PrintAttributes.Builder()
-                                          .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
-                                          .setResolution(PrintAttributes.Resolution("pdf", "pdf", 300, 300))
-                                          .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
-                                          .build()
-                                      manager.print(jobName, adapter, attributes)
-                                      call.resolve()
-                                  } catch (error: Exception) {
-                                      call.reject("باز کردن پنجره ساخت PDF ناموفق بود: " + (error.message ?: ""))
-                                      view.destroy()
-                                      reportWebView = null
-                                  }
+                      val web = WebView(activity)
+                      var completed = false
+                      fun fail(message: String) {
+                          if (completed) return
+                          completed = true
+                          web.stopLoading()
+                          web.destroy()
+                          call.reject(message)
+                      }
+                      web.settings.defaultTextEncodingName = "UTF-8"
+                      web.settings.javaScriptEnabled = false
+                      web.settings.loadsImagesAutomatically = true
+                      web.setBackgroundColor(android.graphics.Color.WHITE)
+                      web.webViewClient = object : WebViewClient() {
+                          override fun onPageFinished(view: WebView, url: String?) {
+                              if (completed) return
+                              completed = true
+                              try {
+                                  val folder = File(context.cacheDir, "reports")
+                                  if (!folder.exists() && !folder.mkdirs()) throw IllegalStateException("پوشه موقت گزارش ساخته نشد.")
+                                  val output = File(folder, "${safeName}-${System.currentTimeMillis()}.pdf")
+                                  val adapter = view.createPrintDocumentAdapter(safeName)
+                                  val attributes = PrintAttributes.Builder()
+                                      .setMediaSize(PrintAttributes.MediaSize.ISO_A4.asLandscape())
+                                      .setResolution(PrintAttributes.Resolution("pdf", "pdf", 300, 300))
+                                      .setMinMargins(PrintAttributes.Margins(250, 250, 250, 250))
+                                      .build()
+                                  adapter.onLayout(null, attributes, CancellationSignal(), object : PrintDocumentAdapter.LayoutResultCallback() {
+                                      override fun onLayoutFinished(info: PrintDocumentInfo, changed: Boolean) {
+                                          try {
+                                              val descriptor = ParcelFileDescriptor.open(output, ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE or ParcelFileDescriptor.MODE_READ_WRITE)
+                                              adapter.onWrite(arrayOf(PageRange.ALL_PAGES), descriptor, CancellationSignal(), object : PrintDocumentAdapter.WriteResultCallback() {
+                                                  override fun onWriteFinished(pages: Array<out PageRange>) {
+                                                      try { descriptor.close() } catch (_: Exception) { }
+                                                      web.destroy()
+                                                      if (!output.exists() || output.length() < 500L) {
+                                                          output.delete()
+                                                          call.reject("فایل PDF ساخته شد اما محتوای آن خالی است.")
+                                                      } else onReady(output)
+                                                  }
+                                                  override fun onWriteFailed(error: CharSequence?) {
+                                                      try { descriptor.close() } catch (_: Exception) { }
+                                                      output.delete()
+                                                      web.destroy()
+                                                      call.reject("تولید PDF ناموفق بود: " + (error?.toString() ?: "خطای چاپ"))
+                                                  }
+                                                  override fun onWriteCancelled() {
+                                                      try { descriptor.close() } catch (_: Exception) { }
+                                                      output.delete()
+                                                      web.destroy()
+                                                      call.reject("تولید PDF لغو شد.")
+                                                  }
+                                              })
+                                          } catch (error: Exception) {
+                                              output.delete()
+                                              web.destroy()
+                                              call.reject("آماده‌سازی فایل PDF ناموفق بود: " + (error.message ?: ""))
+                                          }
+                                      }
+                                      override fun onLayoutFailed(error: CharSequence?) {
+                                          output.delete()
+                                          web.destroy()
+                                          call.reject("صفحه‌آرایی PDF ناموفق بود: " + (error?.toString() ?: ""))
+                                      }
+                                  }, Bundle())
+                              } catch (error: Exception) {
+                                  web.destroy()
+                                  call.reject("ساخت گزارش PDF ناموفق بود: " + (error.message ?: ""))
                               }
                           }
-                          view.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
-                      } catch (error: Exception) {
-                          call.reject("ساخت گزارش PDF ناموفق بود: " + (error.message ?: ""))
-                          reportWebView?.destroy()
-                          reportWebView = null
                       }
+                      web.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
                   }
               }
           }
@@ -385,8 +504,8 @@ jobs:
           p=Path("android/app/build.gradle")
           s=p.read_text(encoding="utf-8")
           import re
-          s,n=re.subn(r'versionCode\s+\d+', 'versionCode 25', s, count=1)
-          s2,n2=re.subn(r"versionName\s+['\"][^'\"]+['\"]", 'versionName "1.6.6"', s, count=1)
+          s,n=re.subn(r'versionCode\s+\d+', 'versionCode 26', s, count=1)
+          s2,n2=re.subn(r"versionName\s+['\"][^'\"]+['\"]", 'versionName "1.6.7"', s, count=1)
           if n==0 or n2==0:
               raise SystemExit("Could not safely update Android versionCode/versionName")
           p.write_text(s2,encoding="utf-8")
@@ -424,18 +543,18 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon clean assembleRelease
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.6.apk
-          cp ../../index.html dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.6.html
+          cp app/build/outputs/apk/release/app-release.apk dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.7.apk
+          cp ../../index.html dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.7.html
 
       - name: Verify APK package and signature
         working-directory: step-by-step-success-preview/android/android
         shell: bash
         run: |
           BUILD_TOOLS="$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)"
-          "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --verbose dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.6.apk
-          BADGING="$("$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt" dump badging dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.6.apk)"
-          echo "$BADGING" | grep -F "package: name='ir.sahroud.gambegam' versionCode='25' versionName='1.6.6'"
-          unzip -p dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.6.apk assets/public/index.html > /tmp/gambegam-apk-index.html
+          "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --verbose dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.7.apk
+          BADGING="$("$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt" dump badging dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.7.apk)"
+          echo "$BADGING" | grep -F "package: name='ir.sahroud.gambegam' versionCode='25' versionName='1.6.7'"
+          unzip -p dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.7.apk assets/public/index.html > /tmp/gambegam-apk-index.html
           python - <<'PY'
           from pathlib import Path
           source = Path("../../index.html").read_text(encoding="utf-8")
@@ -447,29 +566,29 @@ jobs:
               source = source.replace(marker, bridge + marker, 1)
           Path("/tmp/gambegam-expected-android-index.html").write_text(source, encoding="utf-8")
           PY
-          cmp -s /tmp/gambegam-expected-android-index.html /tmp/gambegam-apk-index.html || (echo "::error::APK HTML does not match the exact 1.6.6 source plus required Android bridge"; exit 1)
+          cmp -s /tmp/gambegam-expected-android-index.html /tmp/gambegam-apk-index.html || (echo "::error::APK HTML does not match the exact 1.6.7 source plus required Android bridge"; exit 1)
           grep -F 'id="appVersion">نسخه ۱.۶.۶' /tmp/gambegam-apk-index.html
-          grep -F "appVersion:'1.6.6'" /tmp/gambegam-apk-index.html
+          grep -F "appVersion:'1.6.7'" /tmp/gambegam-apk-index.html
           if grep -F "appVersion:'1.6.4'" /tmp/gambegam-apk-index.html; then echo 'Old embedded app version found'; exit 1; fi
 
       - name: Upload signed APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: To-SAHROUD-Step-by-Step-to-Success-v1.6.6-APK-and-HTML
-          path: step-by-step-success-preview/android/android/dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.6.*
+          name: To-SAHROUD-Step-by-Step-to-Success-v1.6.7-APK-and-HTML
+          path: step-by-step-success-preview/android/android/dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.7.*
           if-no-files-found: error
           retention-days: 30
 
       - name: Publish signed APK release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: to-sahroud-step-by-step-to-success-v1.6.6
-          name: To SAHROUD Step by Step to Success — Version 1.6.6
+          tag_name: to-sahroud-step-by-step-to-success-v1.6.7
+          name: To SAHROUD Step by Step to Success — Version 1.6.7
           body: |
-            نسخه ۱.۶.۵ بر پایه فایل HTML هم‌نسخه و با شناسه بسته و کلید امضای ثابت SAHROUD ساخته شده است. فایل HTML دقیق همین انتشار نیز همراه APK ارائه شده است.
+            نسخه ۱.۶.۷ بر پایه فایل HTML هم‌نسخه و با شناسه بسته و کلید امضای ثابت SAHROUD ساخته شده است. فایل HTML دقیق همین انتشار نیز همراه APK ارائه شده است.
             قبل از انتشار عمومی، نصب به‌روزرسانی روی نسخه قبلی و عملکرد اعلان‌ها باید روی دستگاه واقعی آزمایش شود.
           files: |
-            step-by-step-success-preview/android/android/dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.6.apk
-            step-by-step-success-preview/android/android/dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.6.html
+            step-by-step-success-preview/android/android/dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.7.apk
+            step-by-step-success-preview/android/android/dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.7.html
           fail_on_unmatched_files: true
           make_latest: true
