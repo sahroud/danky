@@ -232,6 +232,9 @@ function tick(){
    const already=records.some(r=>r.date===today()&&r.activity===item.label&&r.planned===time(item.t)&&r.status==='شروع مطالعه');
    if(!already&&!current?.phase&&!pendingStudyStart&&!$('studyStartDialog').open)openStudyStartDialog(item);
    else if(!already)sayTransient(msg,5000);
+  }else if(item.label==='بیدار شدن'){
+   // شروع روز فقط با قطع زنگ بیدارباش ثبت می‌شود.
+   sayTransient(msg,5000);
   }else if(!studyKind){
    const exists=records.some(r=>r.date===today()&&r.activity===item.label&&r.planned===time(item.t));
    if(!exists)record(item.label,time(item.t),'ثبت خودکار');
