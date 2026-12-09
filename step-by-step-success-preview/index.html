@@ -200,16 +200,17 @@ function buildSchedule(d=day,settings=daySettings||{}) {
  const plannedStudyStart=mins(d.study||(automaticStudyStart!==null?time(automaticStudyStart):null)),dinnerTime=mins(settings.dinner||'21:30'),bedTime=mins(settings.bed||'23:00');
  if(d.school==='no'&&plannedStudyStart!==null){
   const lunchTime=13*60,lunchResume=14*60;
-  if(plannedStudyStart<lunchTime)scheduleStudyBlock(plannedStudyStart,lunchTime,0);
+  let nextIndex=0;
+  if(plannedStudyStart<lunchTime)nextIndex=scheduleStudyBlock(plannedStudyStart,lunchTime,nextIndex);
   add('ناهار',lunchTime);
   const afternoonStart=Math.max(lunchResume,plannedStudyStart);
   if(dinnerTime!==null&&bedTime!==null){
-   if(afternoonStart<dinnerTime)scheduleStudyBlock(afternoonStart,dinnerTime,0);
+   if(afternoonStart<dinnerTime)nextIndex=scheduleStudyBlock(afternoonStart,dinnerTime,nextIndex);
    add('شام',dinnerTime);
    const dinnerDuration=45;
    const eveningStart=dinnerTime+dinnerDuration;
-   if(eveningStart<bedTime)scheduleStudyBlock(eveningStart,bedTime,0);
-  }else if(bedTime!==null)scheduleStudyBlock(afternoonStart,bedTime,0);
+   if(eveningStart<bedTime)scheduleStudyBlock(eveningStart,bedTime,nextIndex);
+  }else if(bedTime!==null)scheduleStudyBlock(afternoonStart,bedTime,nextIndex);
  }else{
   if(plannedStudyStart!==null&&dinnerTime!==null)scheduleStudyBlock(plannedStudyStart,dinnerTime,0);
   if(dinnerTime!==null)add('شام',dinnerTime);
