@@ -303,23 +303,18 @@ jobs:
           package ir.sahroud.gambegam
 
           import android.app.Activity
-          import android.content.ClipData
           import android.content.Intent
-          import android.os.Bundle
-          import android.os.CancellationSignal
-          import android.os.ParcelFileDescriptor
-          import android.print.PageRange
-          import android.print.PrintAttributes
-          import android.print.PrintDocumentAdapter
-          import android.print.PrintDocumentInfo
+          import android.graphics.Bitmap
+          import android.graphics.Canvas
+          import android.graphics.Color
+          import android.graphics.pdf.PdfDocument
+          import android.view.View
           import android.webkit.WebView
           import android.webkit.WebViewClient
           import androidx.core.content.FileProvider
-          import com.getcapacitor.ActivityResult
           import com.getcapacitor.Plugin
           import com.getcapacitor.PluginCall
           import com.getcapacitor.PluginMethod
-          import com.getcapacitor.annotation.ActivityCallback
           import com.getcapacitor.annotation.CapacitorPlugin
           import java.io.File
           import java.io.FileInputStream
@@ -327,44 +322,53 @@ jobs:
 
           @CapacitorPlugin(name = "ReportPdf")
           class ReportPdfPlugin : Plugin() {
-              private var pendingPdf: File? = null
+              private var pendingSaveFile: File? = null
+              private var pendingSaveCall: PluginCall? = null
 
               @PluginMethod
               fun savePdf(call: PluginCall) {
                   generatePdf(call) { file ->
-                      pendingPdf = file
-                      val filename = call.getString("filename") ?: "SAHROUD-Daily-Report.pdf"
+                      val filename = (call.getString("filename") ?: "SAHROUD-Daily-Report.pdf").substringBeforeLast('.') + ".pdf"
                       val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                           addCategory(Intent.CATEGORY_OPENABLE)
                           type = "application/pdf"
-                          putExtra(Intent.EXTRA_TITLE, filename.substringBeforeLast('.') + ".pdf")
+                          putExtra(Intent.EXTRA_TITLE, filename)
                       }
-                      startActivityForResult(call, intent, "savePdfResult")
+                      try {
+                          pendingSaveFile = file
+                          pendingSaveCall = call
+                          activity.startActivityForResult(intent, 7412)
+                      } catch (error: Exception) {
+                          pendingSaveFile = null
+                          pendingSaveCall = null
+                          file.delete()
+                          call.reject("باز کردن محل ذخیره PDF ناموفق بود: " + (error.message ?: ""))
+                      }
                   }
               }
 
-              @ActivityCallback
-              private fun savePdfResult(call: PluginCall, result: ActivityResult) {
-                  if (result.resultCode != Activity.RESULT_OK) {
-                      pendingPdf?.delete()
-                      pendingPdf = null
+              override fun handleOnActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+                  super.handleOnActivityResult(requestCode, resultCode, data)
+                  if (requestCode != 7412) return
+                  val call = pendingSaveCall
+                  val file = pendingSaveFile
+                  pendingSaveCall = null
+                  pendingSaveFile = null
+                  if (call == null) { file?.delete(); return }
+                  if (resultCode != Activity.RESULT_OK || data?.data == null || file == null) {
+                      file?.delete()
                       call.reject("ذخیره گزارش لغو شد؛ محل ذخیره انتخاب نشد.")
                       return
                   }
-                  val target = result.data?.data
-                  val source = pendingPdf
-                  if (target == null || source == null || !source.exists() || source.length() == 0L) {
-                      call.reject("فایل PDF یا محل ذخیره معتبر نیست.")
-                      return
-                  }
                   try {
-                      context.contentResolver.openOutputStream(target, "w")?.use { output ->
-                          FileInputStream(source).use { input -> input.copyTo(output) }
+                      val uri = data.data!!
+                      context.contentResolver.openOutputStream(uri, "w")?.use { output ->
+                          FileInputStream(file).use { input -> input.copyTo(output) }
                       } ?: throw IllegalStateException("امکان نوشتن در محل انتخاب‌شده وجود ندارد.")
-                      source.delete()
-                      pendingPdf = null
-                      call.resolve(com.getcapacitor.JSObject().put("saved", true).put("uri", target.toString()))
+                      file.delete()
+                      call.resolve(com.getcapacitor.JSObject().put("saved", true).put("uri", uri.toString()))
                   } catch (error: Exception) {
+                      file.delete()
                       call.reject("نوشتن فایل PDF ناموفق بود: " + (error.message ?: ""))
                   }
               }
@@ -377,7 +381,7 @@ jobs:
                           val send = Intent(Intent.ACTION_SEND).apply {
                               type = "application/pdf"
                               putExtra(Intent.EXTRA_STREAM, uri)
-                              clipData = ClipData.newUri(context.contentResolver, "گزارش روزانه PDF", uri)
+                              clipData = android.content.ClipData.newUri(context.contentResolver, "گزارش روزانه PDF", uri)
                               addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                           }
                           activity.startActivity(Intent.createChooser(send, "ارسال گزارش روزانه"))
@@ -391,103 +395,61 @@ jobs:
 
               private fun generatePdf(call: PluginCall, onReady: (File) -> Unit) {
                   val html = call.getString("html")
-                  if (html.isNullOrBlank()) {
-                      call.reject("محتوای گزارش برای ساخت PDF خالی است.")
-                      return
-                  }
-                  val rawName = call.getString("filename") ?: "SAHROUD-Daily-Report.pdf"
-                  val safeName = rawName.substringBeforeLast('.').replace(Regex("[^A-Za-z0-9._-]"), "_").take(70).ifBlank { "SAHROUD-Daily-Report" }
+                  if (html.isNullOrBlank()) { call.reject("محتوای گزارش برای ساخت PDF خالی است."); return }
+                  val base = (call.getString("filename") ?: "SAHROUD-Daily-Report.pdf").substringBeforeLast('.').replace(Regex("[^A-Za-z0-9._-]"), "_").take(60).ifBlank { "SAHROUD-Daily-Report" }
                   activity.runOnUiThread {
                       val web = WebView(activity)
-                      // A WebView used for printing must be attached and measured by Android.
-                      // Keep it invisible so it never covers the actual app UI.
-                      web.visibility = android.view.View.INVISIBLE
-                      activity.addContentView(
-                          web,
-                          android.widget.FrameLayout.LayoutParams(
-                              android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                              android.view.ViewGroup.LayoutParams.MATCH_PARENT
-                          )
-                      )
-                      fun disposeWebView() {
-                          try {
-                              (web.parent as? android.view.ViewGroup)?.removeView(web)
-                              web.stopLoading()
-                              web.destroy()
-                          } catch (_: Exception) { }
-                      }
-                      var completed = false
-                      fun fail(message: String) {
-                          if (completed) return
-                          completed = true
-                          disposeWebView()
-                          call.reject(message)
-                      }
                       web.settings.defaultTextEncodingName = "UTF-8"
                       web.settings.javaScriptEnabled = false
-                      web.settings.loadsImagesAutomatically = true
-                      web.setBackgroundColor(android.graphics.Color.WHITE)
+                      web.setBackgroundColor(Color.WHITE)
+                      web.visibility = View.INVISIBLE
+                      activity.addContentView(web, android.widget.FrameLayout.LayoutParams(ViewGroupLayout.MATCH_PARENT, ViewGroupLayout.WRAP_CONTENT))
+                      fun cleanup() { try { (web.parent as? android.view.ViewGroup)?.removeView(web); web.stopLoading(); web.destroy() } catch (_: Exception) {} }
                       web.webViewClient = object : WebViewClient() {
                           override fun onPageFinished(view: WebView, url: String?) {
-                              if (completed) return
-                              completed = true
-                              try {
-                                  val folder = File(context.cacheDir, "reports")
-                                  if (!folder.exists() && !folder.mkdirs()) throw IllegalStateException("پوشه موقت گزارش ساخته نشد.")
-                                  val output = File(folder, "${safeName}-${System.currentTimeMillis()}.pdf")
-                                  val adapter = view.createPrintDocumentAdapter(safeName)
-                                  val attributes = PrintAttributes.Builder()
-                                      .setMediaSize(PrintAttributes.MediaSize.ISO_A4.asLandscape())
-                                      .setResolution(PrintAttributes.Resolution("pdf", "pdf", 300, 300))
-                                      .setMinMargins(PrintAttributes.Margins(250, 250, 250, 250))
-                                      .build()
-                                  adapter.onLayout(null, attributes, CancellationSignal(), object : PrintDocumentAdapter.LayoutResultCallback() {
-                                      override fun onLayoutFinished(info: PrintDocumentInfo, changed: Boolean) {
-                                          try {
-                                              val descriptor = ParcelFileDescriptor.open(output, ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE or ParcelFileDescriptor.MODE_READ_WRITE)
-                                              adapter.onWrite(arrayOf(PageRange.ALL_PAGES), descriptor, CancellationSignal(), object : PrintDocumentAdapter.WriteResultCallback() {
-                                                  override fun onWriteFinished(pages: Array<out PageRange>) {
-                                                      try { descriptor.close() } catch (_: Exception) { }
-                                                      disposeWebView()
-                                                      if (!output.exists() || output.length() < 500L) {
-                                                          output.delete()
-                                                          call.reject("فایل PDF ساخته شد اما محتوای آن خالی است.")
-                                                      } else onReady(output)
-                                                  }
-                                                  override fun onWriteFailed(error: CharSequence?) {
-                                                      try { descriptor.close() } catch (_: Exception) { }
-                                                      output.delete()
-                                                      disposeWebView()
-                                                      call.reject("تولید PDF ناموفق بود: " + (error?.toString() ?: "خطای چاپ"))
-                                                  }
-                                                  override fun onWriteCancelled() {
-                                                      try { descriptor.close() } catch (_: Exception) { }
-                                                      output.delete()
-                                                      disposeWebView()
-                                                      call.reject("تولید PDF لغو شد.")
-                                                  }
-                                              })
-                                          } catch (error: Exception) {
-                                              output.delete()
-                                              disposeWebView()
-                                              call.reject("آماده‌سازی فایل PDF ناموفق بود: " + (error.message ?: ""))
-                                          }
+                              web.post {
+                                  try {
+                                      val width = (web.width.takeIf { it > 0 } ?: 1080).coerceAtMost(1440)
+                                      val height = (web.contentHeight * web.scale).toInt().coerceIn(1, 20000)
+                                      web.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.AT_MOST))
+                                      web.layout(0, 0, width, height)
+                                      val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                                      web.draw(Canvas(bitmap))
+                                      val folder = File(context.cacheDir, "reports")
+                                      if (!folder.exists() && !folder.mkdirs()) throw IllegalStateException("پوشه موقت گزارش ساخته نشد.")
+                                      val output = File(folder, "${base}-${System.currentTimeMillis()}.pdf")
+                                      val pdf = PdfDocument()
+                                      val pageW = 595
+                                      val pageH = 842
+                                      val scale = pageW.toFloat() / width
+                                      val slice = (pageH / scale).toInt().coerceAtLeast(1)
+                                      var top = 0
+                                      var pageNo = 1
+                                      while (top < height) {
+                                          val page = pdf.startPage(PdfDocument.PageInfo.Builder(pageW, pageH, pageNo++).create())
+                                          page.canvas.drawColor(Color.WHITE)
+                                          page.canvas.save()
+                                          page.canvas.scale(scale, scale)
+                                          page.canvas.translate(0f, -top.toFloat())
+                                          page.canvas.drawBitmap(bitmap, 0f, 0f, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+                                          page.canvas.restore()
+                                          pdf.finishPage(page)
+                                          top = (top + slice).coerceAtMost(height)
                                       }
-                                      override fun onLayoutFailed(error: CharSequence?) {
-                                          output.delete()
-                                          disposeWebView()
-                                          call.reject("صفحه‌آرایی PDF ناموفق بود: " + (error?.toString() ?: ""))
-                                      }
-                                  }, Bundle())
-                              } catch (error: Exception) {
-                                  disposeWebView()
-                                  call.reject("ساخت گزارش PDF ناموفق بود: " + (error.message ?: ""))
+                                      FileOutputStream(output).use { pdf.writeTo(it) }
+                                      pdf.close()
+                                      bitmap.recycle()
+                                      cleanup()
+                                      if (output.length() < 500L) { output.delete(); call.reject("فایل PDF ساخته شد اما خالی است.") } else onReady(output)
+                                  } catch (error: Exception) { cleanup(); call.reject("ساخت گزارش PDF ناموفق بود: " + (error.message ?: "")) }
                               }
                           }
                       }
                       web.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
                   }
               }
+
+              private object ViewGroupLayout { const val MATCH_PARENT = -1; const val WRAP_CONTENT = -2 }
           }
           KOTLIN
           cat > android/app/src/main/java/ir/sahroud/gambegam/MainActivity.kt <<'KOTLIN'
@@ -655,7 +617,7 @@ jobs:
           grep -aR -q 'ir/sahroud/gambegam/MainActivity' "$DEX_DIR" || (echo "::error::Custom Kotlin MainActivity is not compiled into APK DEX files"; exit 1)
           echo "Verified native custom plugin classes and Kotlin launcher are present in the signed APK."
           BADGING="$("$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt" dump badging dist/Gam-be-Gam-ta-Movafaghiat-v1.7.7.apk)"
-          echo "$BADGING" | grep -F "package: name='ir.sahroud.gambegam' versionCode='35' versionName='1.7.7'"
+          echo "$BADGING" | grep -F "package: name='ir.sahroud.gambegam' versionCode='36' versionName='1.7.7'"
           unzip -p dist/Gam-be-Gam-ta-Movafaghiat-v1.7.7.apk assets/public/index.html > /tmp/gambegam-apk-index.html
           python - <<'PY'
           from pathlib import Path
@@ -669,7 +631,7 @@ jobs:
           Path("/tmp/gambegam-expected-android-index.html").write_text(source, encoding="utf-8")
           PY
           cmp -s /tmp/gambegam-expected-android-index.html /tmp/gambegam-apk-index.html || (echo "::error::APK HTML does not match the exact 1.7.7 source plus required Android bridge"; exit 1)
-          grep -F 'id="appVersion">نسخه ۱.۷.۶' /tmp/gambegam-apk-index.html
+          grep -F 'id="appVersion">نسخه ۱.۷.۷' /tmp/gambegam-apk-index.html
           grep -F 'function reportNotice(message,isError=false)' /tmp/gambegam-apk-index.html
           grep -F 'ReportPdf' ../www/android-bridge.bundle.js
           grep -F "appVersion:'1.7.7'" /tmp/gambegam-apk-index.html
@@ -689,7 +651,7 @@ jobs:
           tag_name: to-sahroud-step-by-step-to-success-v1.7.7
           name: To SAHROUD Step by Step to Success — Version 1.7.7
           body: |
-            نسخه ۱.۷.۶ بر پایه فایل HTML هم‌نسخه و با شناسه بسته و کلید امضای ثابت SAHROUD ساخته شده است. فایل HTML دقیق همین انتشار نیز همراه APK ارائه شده است.
+            نسخه ۱.۷.۷ بر پایه فایل HTML هم‌نسخه و با شناسه بسته و کلید امضای ثابت SAHROUD ساخته شده است. فایل HTML دقیق همین انتشار نیز همراه APK ارائه شده است.
             قبل از انتشار عمومی، نصب به‌روزرسانی روی نسخه قبلی و عملکرد اعلان‌ها باید روی دستگاه واقعی آزمایش شود.
           files: |
             step-by-step-success-preview/android/android/dist/Gam-be-Gam-ta-Movafaghiat-v1.7.7.apk
