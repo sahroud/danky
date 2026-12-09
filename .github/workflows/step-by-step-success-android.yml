@@ -162,6 +162,7 @@ jobs:
           package ir.sahroud.gambegam
 
           import android.app.Activity
+          import androidx.activity.result.ActivityResult
           import android.app.NotificationChannel
           import android.content.Context
           import android.content.Intent
@@ -174,6 +175,7 @@ jobs:
           import com.getcapacitor.JSObject
           import com.getcapacitor.Plugin
           import com.getcapacitor.PluginCall
+          import com.getcapacitor.annotation.ActivityCallback
           import com.getcapacitor.PluginMethod
           import com.getcapacitor.annotation.ActivityCallback
           import com.getcapacitor.annotation.CapacitorPlugin
@@ -323,45 +325,18 @@ jobs:
           @CapacitorPlugin(name = "ReportPdf")
           class ReportPdfPlugin : Plugin() {
               private var pendingSaveFile: File? = null
-              private var pendingSaveCall: PluginCall? = null
 
-              @PluginMethod
-              fun savePdf(call: PluginCall) {
-                  generatePdf(call) { file ->
-                      val filename = (call.getString("filename") ?: "SAHROUD-Daily-Report.pdf").substringBeforeLast('.') + ".pdf"
-                      val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                          addCategory(Intent.CATEGORY_OPENABLE)
-                          type = "application/pdf"
-                          putExtra(Intent.EXTRA_TITLE, filename)
-                      }
-                      try {
-                          pendingSaveFile = file
-                          pendingSaveCall = call
-                          activity.startActivityForResult(intent, 7412)
-                      } catch (error: Exception) {
-                          pendingSaveFile = null
-                          pendingSaveCall = null
-                          file.delete()
-                          call.reject("باز کردن محل ذخیره PDF ناموفق بود: " + (error.message ?: ""))
-                      }
-                  }
-              }
-
-              override fun handleOnActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-                  super.handleOnActivityResult(requestCode, resultCode, data)
-                  if (requestCode != 7412) return
-                  val call = pendingSaveCall
+              @ActivityCallback
+              private fun savePdfResult(call: PluginCall, result: ActivityResult) {
                   val file = pendingSaveFile
-                  pendingSaveCall = null
                   pendingSaveFile = null
-                  if (call == null) { file?.delete(); return }
-                  if (resultCode != Activity.RESULT_OK || data?.data == null || file == null) {
+                  val uri = result.data?.data
+                  if (result.resultCode != Activity.RESULT_OK || uri == null || file == null) {
                       file?.delete()
                       call.reject("ذخیره گزارش لغو شد؛ محل ذخیره انتخاب نشد.")
                       return
                   }
                   try {
-                      val uri = data.data!!
                       context.contentResolver.openOutputStream(uri, "w")?.use { output ->
                           FileInputStream(file).use { input -> input.copyTo(output) }
                       } ?: throw IllegalStateException("امکان نوشتن در محل انتخاب‌شده وجود ندارد.")
@@ -372,7 +347,6 @@ jobs:
                       call.reject("نوشتن فایل PDF ناموفق بود: " + (error.message ?: ""))
                   }
               }
-
               @PluginMethod
               fun sharePdf(call: PluginCall) {
                   generatePdf(call) { file ->
