@@ -541,14 +541,14 @@ jobs:
               marker = "dependencies {"
               if marker not in root_text:
                   raise SystemExit("Generated root build.gradle has no buildscript dependencies block")
-              root_text = root_text.replace(marker, marker + "\\n        " + dependency, 1)
+              root_text = root_text.replace(marker, marker + "\n        " + dependency, 1)
               root.write_text(root_text, encoding="utf-8")
           if "apply plugin: 'kotlin-android'" not in app_text and 'apply plugin: "kotlin-android"' not in app_text:
               marker = "apply plugin: 'com.android.application'"
               if marker in app_text:
-                  app_text = app_text.replace(marker, marker + "\\napply plugin: 'kotlin-android'", 1)
+                  app_text = app_text.replace(marker, marker + "\napply plugin: 'kotlin-android'", 1)
               else:
-                  app_text = "apply plugin: 'kotlin-android'\\n" + app_text
+                  app_text = "apply plugin: 'kotlin-android'\n" + app_text
               app.write_text(app_text, encoding="utf-8")
           java_activity = Path("android/app/src/main/java/ir/sahroud/gambegam/MainActivity.java")
           if java_activity.exists():
