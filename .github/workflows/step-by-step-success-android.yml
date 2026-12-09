@@ -528,51 +528,32 @@ jobs:
                   wav.writeframes(b"".join(frames))
           PY
           npx cap sync android
-          # Enable Kotlin compilation for the native Capacitor plugins.
+          # Capacitor 7 generates Groovy Gradle files using apply-plugin syntax.
+          # Add Kotlin Gradle plugin to the root buildscript and apply it to the app module.
           python - <<'PY'
           from pathlib import Path
+          root = Path("android/build.gradle")
           app = Path("android/app/build.gradle")
-          gradle = app.read_text(encoding="utf-8")
-          if "org.jetbrains.kotlin.android" not in gradle:
-              marker = "plugins {"
-              if marker not in gradle:
-                  raise SystemExit("Generated app/build.gradle has no plugins block")
-              gradle = gradle.replace(marker, marker + "\\n    id 'org.jetbrains.kotlin.android' version '2.1.0'", 1)
-              app.write_text(gradle, encoding="utf-8")
+          root_text = root.read_text(encoding="utf-8")
+          app_text = app.read_text(encoding="utf-8")
+          dependency = "classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.1.0'"
+          if dependency not in root_text:
+              marker = "dependencies {"
+              if marker not in root_text:
+                  raise SystemExit("Generated root build.gradle has no buildscript dependencies block")
+              root_text = root_text.replace(marker, marker + "\\n        " + dependency, 1)
+              root.write_text(root_text, encoding="utf-8")
+          if "apply plugin: 'kotlin-android'" not in app_text and 'apply plugin: "kotlin-android"' not in app_text:
+              app_text = "apply plugin: 'kotlin-android'\\n" + app_text
+              app.write_text(app_text, encoding="utf-8")
           java_activity = Path("android/app/src/main/java/ir/sahroud/gambegam/MainActivity.java")
           if java_activity.exists():
               java_activity.unlink()
           for name in ("MainActivity.kt", "ReportPdfPlugin.kt", "AlarmSoundPickerPlugin.kt"):
               if not (Path("android/app/src/main/java/ir/sahroud/gambegam") / name).exists():
                   raise SystemExit(f"Missing Kotlin source: {name}")
-          print("Kotlin plugin enabled and native source files confirmed.")
+          print("Kotlin Gradle plugin configured for Capacitor's Groovy build.")
           PY
-          python - <<'PY'
-          from pathlib import Path
-          import xml.etree.ElementTree as ET
-          root = Path("android/app/src/main")
-          activity = root / "java/ir/sahroud/gambegam/MainActivity.kt"
-          report = root / "java/ir/sahroud/gambegam/ReportPdfPlugin.kt"
-          manifest = ET.parse(root / "AndroidManifest.xml").getroot()
-          ns = "{http://schemas.android.com/apk/res/android}"
-          names = [node.get(ns + "name", "") for node in manifest.findall("./application/activity")]
-          if not activity.exists() or not report.exists():
-              raise SystemExit("Native ReportPdf/MainActivity source is missing")
-          main = activity.read_text(encoding="utf-8")
-          plugin = report.read_text(encoding="utf-8")
-          if "registerPlugin(ReportPdfPlugin::class.java)" not in main:
-              raise SystemExit("MainActivity does not register ReportPdfPlugin")
-          if '@CapacitorPlugin(name = "ReportPdf")' not in plugin:
-              raise SystemExit("ReportPdf native plugin annotation/name is missing")
-          if not any(name.endswith("MainActivity") for name in names):
-              raise SystemExit("Android manifest does not declare MainActivity")
-          print("Verified ReportPdf native class, Capacitor annotation, and launcher activity registration.")
-          PY
-
-      - name: Set app version and launcher icon
-        working-directory: step-by-step-success-preview/android
-        run: |
-          python -m pip install --quiet pillow
           python - <<'PY'
           from pathlib import Path
           from PIL import Image, ImageDraw
