@@ -45,15 +45,28 @@ function getPhaseTasks() {
   const result = [];
   try {
     const current = JSON.parse(localStorage.getItem('sahroud_gts_currentActivity') || 'null');
-    if (!current?.phase || !Number.isFinite(current.phaseEndsAt)) return result;
-    const end = new Date(current.phaseEndsAt);
+    if (!current?.phase) return result;
+    // New versions persist only a phase start instant and duration; derive the alarm moment internally.
+    // Read legacy phaseEndsAt only to keep an in-progress session alive during an app update.
+    const derivedEnd = Number.isFinite(current.phaseStartedAt) && Number.isFinite(current.phaseDurationMs)
+      ? current.phaseStartedAt + current.phaseDurationMs
+      : Number(current.phaseEndsAt);
+    if (!Number.isFinite(derivedEnd)) return result;
+    const end = new Date(derivedEnd);
     if (end.getTime() <= Date.now() + 5000) return result;
     if (current.phase === 'studying') {
       result.push({ label: 'پایان زمان مطالعه', at: end });
-      const restEnd = new Date(Number.isFinite(current.plannedRestEndAt) ? current.plannedRestEndAt : end.getTime() + Math.max(1, Number(current.breakMinutes) || 15) * 60000);
-      result.push({ label: 'پایان زمان استراحت', at: restEnd });
+      if (current.hasRest !== false) {
+        const restEnd = new Date(derivedEnd + Math.max(1, Number(current.breakMinutes) || 15) * 60000);
+        result.push({ label: 'پایان زمان استراحت', at: restEnd });
+      }
     } else if (current.phase === 'resting') {
       result.push({ label: 'پایان زمان استراحت', at: end });
+    } else if (current.phase === 'awaiting-study-end') {
+      // Compatibility with a legacy session that has already reached its study timer.
+      result.push({ label: 'ادامه برنامه و شروع استراحت', at: new Date(Date.now() + 1000) });
+    } else if (current.phase === 'awaiting-rest-end') {
+      result.push({ label: 'ادامه برنامه', at: new Date(Date.now() + 1000) });
     }
   } catch (error) {
     console.warn('Could not read current study phase:', error);
