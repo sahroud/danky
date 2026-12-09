@@ -13,7 +13,7 @@ permissions:
 
 concurrency:
   group: gam-be-gam-android-release
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build-android-apk:
