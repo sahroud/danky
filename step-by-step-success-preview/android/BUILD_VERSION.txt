@@ -1,3 +1,3 @@
-SAHROUD Gam-be-Gam Android 1.7.1
-versionCode=30
+SAHROUD Gam-be-Gam Android 1.7.2
+versionCode=31
 applicationId=ir.sahroud.gambegam
