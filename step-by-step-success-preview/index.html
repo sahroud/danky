@@ -171,7 +171,7 @@ function schoolToggle(){const holiday=$('school').value==='no';$('holidayBox').c
 function saveDay(){const personal=Math.max(0,Number(daySettings?.defaultPersonal??15));day={wake:daySettings?.defaultWake||'05:00',breakfast:daySettings?.defaultBreakfast||'06:00',school:$('school').value,returned:daySettings?.schoolEnd||'14:30',restH:+$('restH').value,restM:+$('restM').value,personalH:Math.floor(personal/60),personalM:personal%60,study:$('study').value};write('day_'+today(),day);saveDaySnapshot(today());timeline();record('ذخیره برنامه روزانه','امروز','ثبت شد');say(name+' عزیزم، برنامه امروز ذخیره شد.',true)}
 function buildSchedule(d=day,settings=daySettings||{}) {
  if(d?._cleared)return [];
- const a=[],add=(label,t,kind='event')=>{if(t!==null&&t!==undefined&&t!=='')a.push({label,t:((t%1440)+1440)%1440,kind})};
+ const a=[],add=(label,t,kind='event',duration=null)=>{if(t!==null&&t!==undefined&&t!=='')a.push({label,t:((t%1440)+1440)%1440,kind,...(duration!==null?{duration}: {})})};
  const personal=settings.defaultPersonal!=null?Number(settings.defaultPersonal):((Number(d.personalH)||0)*60+(Number(d.personalM)||0)),delay=Number(settings.lunchDelay??45),lunchDuration=Math.max(0,Number(settings.lunchDuration??45)),studyLen=Math.max(1,Number(settings.studyMin)||45),breakLen=Math.max(1,Number(settings.breakMin)||15);
  const wakeTime=d.wake||settings.defaultWake||'05:00',breakfastTime=d.breakfast||settings.defaultBreakfast||'06:00';
  add('بیدار شدن',mins(wakeTime));add('صبحانه',mins(breakfastTime));
@@ -180,10 +180,43 @@ function buildSchedule(d=day,settings=daySettings||{}) {
  if(d.school==='no'&&anchor!==null)add('شروع برنامه روز تعطیل',anchor);
  if(d.school==='yes'&&anchor!==null&&personal>=0)add('شروع کارهای شخصی',anchor,'personal-start');
  const automaticStudyStart=anchor!==null?anchor+(d.school==='yes'?personal:0):null;
- const scheduleStudyBlock=(start,stop,startIndex=0)=>{let t=start,i=startIndex;while(t!==null&&i<8&&(stop===null||t+studyLen<stop)){add('شروع نوبت مطالعه '+(i+1),t,'study-start');const studyNext=t+studyLen;const restNext=studyNext+breakLen;i++;if(stop!==null&&restNext+studyLen>=stop)break;add('شروع استراحت '+i,studyNext,'break-start');t=restNext;}return i};
- const plannedStudyStart=mins(d.study||(automaticStudyStart!==null?time(automaticStudyStart):null)),dinnerTime=mins(settings.dinner||'21:30');
- if(d.school==='no'&&!d.study&&plannedStudyStart!==null){const nextIndex=scheduleStudyBlock(plannedStudyStart,12*60+45,0);add('ناهار',13*60);scheduleStudyBlock(14*60,dinnerTime,nextIndex)}else scheduleStudyBlock(plannedStudyStart,dinnerTime,0);
- add('شام',mins(settings.dinner||'21:30'));add('خواب شبانه',mins(settings.bed||'23:00'));
+ const scheduleStudyBlock=(start,stop,startIndex=0)=>{
+  let t=start,i=startIndex;
+  while(t!==null&&stop!==null&&t<stop&&i<40){
+   const remaining=stop-t,block=Math.min(studyLen,remaining);
+   add('شروع نوبت مطالعه '+(i+1)+(block<studyLen?' ('+fa(block)+' دقیقه)':''),t,'study-start',block);
+   i++;t+=block;
+   if(t>=stop)break;
+   const left=stop-t;
+   if(left<=breakLen){
+    if(left>0){add('شروع نوبت مطالعه '+(i+1)+' ('+fa(left)+' دقیقه)',t,'study-start',left);i++;}
+    break;
+   }
+   add('شروع استراحت '+i,t,'break-start',breakLen);
+   t+=breakLen;
+  }
+  return i
+ };
+ const plannedStudyStart=mins(d.study||(automaticStudyStart!==null?time(automaticStudyStart):null)),dinnerTime=mins(settings.dinner||'21:30'),bedTime=mins(settings.bed||'23:00');
+ if(d.school==='no'&&plannedStudyStart!==null){
+  const lunchTime=13*60,lunchResume=14*60;
+  if(plannedStudyStart<lunchTime)scheduleStudyBlock(plannedStudyStart,lunchTime,0);
+  add('ناهار',lunchTime);
+  const afternoonStart=Math.max(lunchResume,plannedStudyStart);
+  if(dinnerTime!==null&&bedTime!==null){
+   if(afternoonStart<dinnerTime)scheduleStudyBlock(afternoonStart,dinnerTime,0);
+   add('شام',dinnerTime);
+   const dinnerDuration=45;
+   const eveningStart=dinnerTime+dinnerDuration;
+   if(eveningStart<bedTime)scheduleStudyBlock(eveningStart,bedTime,0);
+  }else if(bedTime!==null)scheduleStudyBlock(afternoonStart,bedTime,0);
+ }else{
+  if(plannedStudyStart!==null&&dinnerTime!==null)scheduleStudyBlock(plannedStudyStart,dinnerTime,0);
+  if(dinnerTime!==null)add('شام',dinnerTime);
+  if(bedTime!==null)add('خواب شبانه',bedTime);
+ }
+ if(d.school==='no'&&bedTime!==null)add('خواب شبانه',bedTime);
+ else if(d.school!=='no'&&bedTime!==null&& !a.some(x=>x.label==='خواب شبانه'))add('خواب شبانه',bedTime);
  return a.sort((x,y)=>x.t-y.t);
 }
 function expectedStatus(item){return item.kind==='study-start'?'شروع مطالعه':item.kind==='break-start'?'شروع استراحت':item.kind==='personal-start'?'شروع کارهای شخصی':'انجام رویداد برنامه'}
