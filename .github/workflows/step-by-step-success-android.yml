@@ -345,12 +345,28 @@ jobs:
                   val safeName = rawName.substringBeforeLast('.').replace(Regex("[^A-Za-z0-9._-]"), "_").take(70).ifBlank { "SAHROUD-Daily-Report" }
                   activity.runOnUiThread {
                       val web = WebView(activity)
+                      // A WebView used for printing must be attached and measured by Android.
+                      // Keep it invisible so it never covers the actual app UI.
+                      web.visibility = android.view.View.INVISIBLE
+                      activity.addContentView(
+                          web,
+                          android.widget.FrameLayout.LayoutParams(
+                              android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                              android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                          )
+                      )
+                      fun disposeWebView() {
+                          try {
+                              (web.parent as? android.view.ViewGroup)?.removeView(web)
+                              web.stopLoading()
+                              disposeWebView()
+                          } catch (_: Exception) { }
+                      }
                       var completed = false
                       fun fail(message: String) {
                           if (completed) return
                           completed = true
-                          web.stopLoading()
-                          web.destroy()
+                          disposeWebView()
                           call.reject(message)
                       }
                       web.settings.defaultTextEncodingName = "UTF-8"
