@@ -351,8 +351,14 @@ function tableHtml(date){
 }
 let latestDailyReport=null,latestReportDate=today();
 function reportFileName(date=latestReportDate){return 'SAHROUD-Daily-Report-'+date+(window.Capacitor?.isNativePlatform?.()?'.pdf':'.html')}
+function reportStatusBox(){
+ const active=document.querySelector('section.on')?.id;
+ if(active==='results')return $('reportFeedback')||$('feedback');
+ if(active==='guardian')return $('appNotice')||$('feedback');
+ return $('archiveReportFeedback')||$('feedback')||$('appNotice');
+}
 function reportNotice(message,isError=false){
- const box=$('reportFeedback')||$('archiveReportFeedback')||$('feedback');
+ const box=reportStatusBox();
  if(!box){window.alert(String(message));return}
  box.textContent=String(message);
  box.classList.remove('hidden');
@@ -360,7 +366,7 @@ function reportNotice(message,isError=false){
  box.setAttribute('aria-live','polite');
 }
 function showReportActions(){
- const box=$('reportFeedback')||$('feedback');if(!box){window.alert('محل نمایش گزارش در صفحه پیدا نشد.');return}
+ const box=reportStatusBox();if(!box){window.alert('محل نمایش گزارش در صفحه پیدا نشد.');return}
  box.innerHTML='<strong>گزارش روزانه آماده است.</strong><div class="report-actions"><button type="button" id="saveDailyReport">ذخیره گزارش به‌صورت PDF</button><button type="button" class="alt" id="shareDailyReport">ارسال PDF</button></div><p class="muted">ابتدا گزارش ساخته می‌شود؛ سپس برای ذخیره، محل فایل را انتخاب کن و برای ارسال، برنامه مقصد را در گوشی برگزین.</p>';
  box.classList.remove('hidden');
  $('saveDailyReport').addEventListener('click',()=>{void saveDailyReportFile()});
@@ -420,7 +426,7 @@ async function shareDailyReportFile(){
   }
   if(navigator.share&&(!navigator.canShare||navigator.canShare({files:[file]}))){await navigator.share({title:'گزارش روزانه گام‌به‌گام تا موفقیت',text:'گزارش روزانه دانش‌آموز',files:[file]});sayTransient('گزارش برای اشتراک‌گذاری آماده شد.',3000);return}
   sayTransient('اشتراک‌گذاری مستقیم در این مرورگر پشتیبانی نمی‌شود؛ ابتدا گزارش را ذخیره کن.',3000);
- }catch(e){if(e?.name==='AbortError'){sayTransient('ارسال گزارش لغو شد.',3000);return}sayTransient('ارسال PDF انجام نشد: '+(e?.message||e),3000)}
+ }catch(e){if(e?.name==='AbortError'){reportNotice('ارسال گزارش لغو شد.');return false}console.error('Daily PDF share failed:',e);reportNotice('ارسال PDF ناموفق بود: '+(e?.message||e),true);return false}
 }
 
 $('exportTodayHtmlAdvisor').onclick=()=>makeDailyReport();
