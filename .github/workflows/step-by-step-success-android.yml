@@ -359,7 +359,7 @@ jobs:
                           try {
                               (web.parent as? android.view.ViewGroup)?.removeView(web)
                               web.stopLoading()
-                              disposeWebView()
+                              web.destroy()
                           } catch (_: Exception) { }
                       }
                       var completed = false
