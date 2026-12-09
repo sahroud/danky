@@ -61,7 +61,7 @@ jobs:
           from pathlib import Path
           import re, subprocess, tempfile
           source = Path("www/index.html").read_text(encoding="utf-8")
-          scripts = re.findall(r"<script\\b[^>]*>(.*?)</script>", source, flags=re.I | re.S)
+          scripts = re.findall(r"<script\b[^>]*>(.*?)</script>", source, flags=re.I | re.S)
           if not scripts:
               raise SystemExit("No inline JavaScript found to validate")
           for index, script in enumerate(scripts):
@@ -623,7 +623,7 @@ jobs:
           BUILD_TOOLS="$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)"
           "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --verbose dist/Gam-be-Gam-ta-Movafaghiat-v1.6.9.apk
           BADGING="$("$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt" dump badging dist/Gam-be-Gam-ta-Movafaghiat-v1.6.9.apk)"
-          echo "$BADGING" | grep -F "package: name='ir.sahroud.gambegam' versionCode='27' versionName='1.6.9'"
+          echo "$BADGING" | grep -F "package: name='ir.sahroud.gambegam' versionCode='28' versionName='1.6.9'"
           unzip -p dist/Gam-be-Gam-ta-Movafaghiat-v1.6.9.apk assets/public/index.html > /tmp/gambegam-apk-index.html
           python - <<'PY'
           from pathlib import Path
