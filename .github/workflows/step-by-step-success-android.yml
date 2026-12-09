@@ -534,7 +534,10 @@ jobs:
           app = Path("android/app/build.gradle")
           gradle = app.read_text(encoding="utf-8")
           if "org.jetbrains.kotlin.android" not in gradle:
-              gradle = "plugins { id 'org.jetbrains.kotlin.android' version '2.1.0' }\\n" + gradle
+              marker = "plugins {"
+              if marker not in gradle:
+                  raise SystemExit("Generated app/build.gradle has no plugins block")
+              gradle = gradle.replace(marker, marker + "\\n    id 'org.jetbrains.kotlin.android' version '2.1.0'", 1)
               app.write_text(gradle, encoding="utf-8")
           java_activity = Path("android/app/src/main/java/ir/sahroud/gambegam/MainActivity.java")
           if java_activity.exists():
