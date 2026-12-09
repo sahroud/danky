@@ -520,8 +520,8 @@ jobs:
           p=Path("android/app/build.gradle")
           s=p.read_text(encoding="utf-8")
           import re
-          s,n=re.subn(r'versionCode\s+\d+', 'versionCode 26', s, count=1)
-          s2,n2=re.subn(r"versionName\s+['\"][^'\"]+['\"]", 'versionName "1.6.7"', s, count=1)
+          s,n=re.subn(r'versionCode\s+\d+', 'versionCode 27', s, count=1)
+          s2,n2=re.subn(r"versionName\s+['\"][^'\"]+['\"]", 'versionName "1.6.8"', s, count=1)
           if n==0 or n2==0:
               raise SystemExit("Could not safely update Android versionCode/versionName")
           p.write_text(s2,encoding="utf-8")
@@ -559,18 +559,18 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon clean assembleRelease
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.7.apk
-          cp ../../index.html dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.7.html
+          cp app/build/outputs/apk/release/app-release.apk dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.8.apk
+          cp ../../index.html dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.8.html
 
       - name: Verify APK package and signature
         working-directory: step-by-step-success-preview/android/android
         shell: bash
         run: |
           BUILD_TOOLS="$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)"
-          "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --verbose dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.7.apk
-          BADGING="$("$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt" dump badging dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.7.apk)"
-          echo "$BADGING" | grep -F "package: name='ir.sahroud.gambegam' versionCode='26' versionName='1.6.7'"
-          unzip -p dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.7.apk assets/public/index.html > /tmp/gambegam-apk-index.html
+          "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --verbose dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.8.apk
+          BADGING="$("$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt" dump badging dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.8.apk)"
+          echo "$BADGING" | grep -F "package: name='ir.sahroud.gambegam' versionCode='26' versionName='1.6.8'"
+          unzip -p dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.8.apk assets/public/index.html > /tmp/gambegam-apk-index.html
           python - <<'PY'
           from pathlib import Path
           source = Path("../../index.html").read_text(encoding="utf-8")
@@ -582,29 +582,29 @@ jobs:
               source = source.replace(marker, bridge + marker, 1)
           Path("/tmp/gambegam-expected-android-index.html").write_text(source, encoding="utf-8")
           PY
-          cmp -s /tmp/gambegam-expected-android-index.html /tmp/gambegam-apk-index.html || (echo "::error::APK HTML does not match the exact 1.6.7 source plus required Android bridge"; exit 1)
-          grep -F 'id="appVersion">نسخه ۱.۶.۷' /tmp/gambegam-apk-index.html
-          grep -F "appVersion:'1.6.7'" /tmp/gambegam-apk-index.html
+          cmp -s /tmp/gambegam-expected-android-index.html /tmp/gambegam-apk-index.html || (echo "::error::APK HTML does not match the exact 1.6.8 source plus required Android bridge"; exit 1)
+          grep -F 'id="appVersion">نسخه ۱.۶.۸' /tmp/gambegam-apk-index.html
+          grep -F "appVersion:'1.6.8'" /tmp/gambegam-apk-index.html
           if grep -F "appVersion:'1.6.4'" /tmp/gambegam-apk-index.html; then echo 'Old embedded app version found'; exit 1; fi
 
       - name: Upload signed APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: To-SAHROUD-Step-by-Step-to-Success-v1.6.7-APK-and-HTML
-          path: step-by-step-success-preview/android/android/dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.7.*
+          name: To-SAHROUD-Step-by-Step-to-Success-v1.6.8-APK-and-HTML
+          path: step-by-step-success-preview/android/android/dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.8.*
           if-no-files-found: error
           retention-days: 30
 
       - name: Publish signed APK release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: to-sahroud-step-by-step-to-success-v1.6.7
-          name: To SAHROUD Step by Step to Success — Version 1.6.7
+          tag_name: to-sahroud-step-by-step-to-success-v1.6.8
+          name: To SAHROUD Step by Step to Success — Version 1.6.8
           body: |
-            نسخه ۱.۶.۷ بر پایه فایل HTML هم‌نسخه و با شناسه بسته و کلید امضای ثابت SAHROUD ساخته شده است. فایل HTML دقیق همین انتشار نیز همراه APK ارائه شده است.
+            نسخه ۱.۶.۸ بر پایه فایل HTML هم‌نسخه و با شناسه بسته و کلید امضای ثابت SAHROUD ساخته شده است. فایل HTML دقیق همین انتشار نیز همراه APK ارائه شده است.
             قبل از انتشار عمومی، نصب به‌روزرسانی روی نسخه قبلی و عملکرد اعلان‌ها باید روی دستگاه واقعی آزمایش شود.
           files: |
-            step-by-step-success-preview/android/android/dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.7.apk
-            step-by-step-success-preview/android/android/dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.7.html
+            step-by-step-success-preview/android/android/dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.8.apk
+            step-by-step-success-preview/android/android/dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.8.html
           fail_on_unmatched_files: true
           make_latest: true
