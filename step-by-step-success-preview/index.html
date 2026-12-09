@@ -249,7 +249,7 @@ function tick(){
  }
  write(alertKey,done);
 }
-$('school').onchange=schoolToggle;$('saveToday').onclick=saveDay;let pendingStudyStart=null;let pendingStudyStart=null;
+$('school').onchange=schoolToggle;$('saveToday').onclick=saveDay;let pendingStudyStart=null;
 function openStudyStartDialog(candidate){pendingStudyStart=candidate;$('studyStartPrompt').textContent=(name||'عزیزم')+' جان، قصد داری چه درسی را مطالعه کنی؟';$('studyLessonInput').value='';const d=$('studyStartDialog');try{d.showModal()}catch{$('studyStartDialog').setAttribute('open','')}setTimeout(()=>$('studyLessonInput').focus(),80)}
 function closeStudyStartDialog(){const d=$('studyStartDialog');try{d.close()}catch{d.removeAttribute('open')}}
 $('cancelStudyStart').onclick=()=>{pendingStudyStart=null;closeStudyStartDialog()};
