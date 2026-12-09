@@ -553,7 +553,7 @@ jobs:
           BUILD_TOOLS="$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)"
           "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --verbose dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.7.apk
           BADGING="$("$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt" dump badging dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.7.apk)"
-          echo "$BADGING" | grep -F "package: name='ir.sahroud.gambegam' versionCode='25' versionName='1.6.7'"
+          echo "$BADGING" | grep -F "package: name='ir.sahroud.gambegam' versionCode='26' versionName='1.6.7'"
           unzip -p dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.7.apk assets/public/index.html > /tmp/gambegam-apk-index.html
           python - <<'PY'
           from pathlib import Path
