@@ -637,7 +637,7 @@ jobs:
           Path("/tmp/gambegam-expected-android-index.html").write_text(source, encoding="utf-8")
           PY
           cmp -s /tmp/gambegam-expected-android-index.html /tmp/gambegam-apk-index.html || (echo "::error::APK HTML does not match the exact 1.7.3 source plus required Android bridge"; exit 1)
-          grep -F 'id="appVersion">نسخه ۱.۷.۲' /tmp/gambegam-apk-index.html
+          grep -F 'id="appVersion">نسخه ۱.۷.۳' /tmp/gambegam-apk-index.html
           grep -F "appVersion:'1.7.3'" /tmp/gambegam-apk-index.html
           if grep -F "appVersion:'1.6.4'" /tmp/gambegam-apk-index.html; then echo 'Old embedded app version found'; exit 1; fi
 
@@ -655,7 +655,7 @@ jobs:
           tag_name: to-sahroud-step-by-step-to-success-v1.7.3
           name: To SAHROUD Step by Step to Success — Version 1.7.3
           body: |
-            نسخه ۱.۷.۲ بر پایه فایل HTML هم‌نسخه و با شناسه بسته و کلید امضای ثابت SAHROUD ساخته شده است. فایل HTML دقیق همین انتشار نیز همراه APK ارائه شده است.
+            نسخه ۱.۷.۳ بر پایه فایل HTML هم‌نسخه و با شناسه بسته و کلید امضای ثابت SAHROUD ساخته شده است. فایل HTML دقیق همین انتشار نیز همراه APK ارائه شده است.
             قبل از انتشار عمومی، نصب به‌روزرسانی روی نسخه قبلی و عملکرد اعلان‌ها باید روی دستگاه واقعی آزمایش شود.
           files: |
             step-by-step-success-preview/android/android/dist/Gam-be-Gam-ta-Movafaghiat-v1.7.3.apk
