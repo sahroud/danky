@@ -162,7 +162,6 @@ jobs:
           package ir.sahroud.gambegam
 
           import android.app.Activity
-          import androidx.activity.result.ActivityResult
           import android.app.NotificationChannel
           import android.content.Context
           import android.content.Intent
@@ -175,7 +174,6 @@ jobs:
           import com.getcapacitor.JSObject
           import com.getcapacitor.Plugin
           import com.getcapacitor.PluginCall
-          import com.getcapacitor.annotation.ActivityCallback
           import com.getcapacitor.PluginMethod
           import com.getcapacitor.annotation.ActivityCallback
           import com.getcapacitor.annotation.CapacitorPlugin
@@ -316,7 +314,9 @@ jobs:
           import androidx.core.content.FileProvider
           import com.getcapacitor.Plugin
           import com.getcapacitor.PluginCall
+          import com.getcapacitor.ActivityResult
           import com.getcapacitor.PluginMethod
+          import com.getcapacitor.annotation.ActivityCallback
           import com.getcapacitor.annotation.CapacitorPlugin
           import java.io.File
           import java.io.FileInputStream
