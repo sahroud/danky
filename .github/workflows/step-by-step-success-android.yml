@@ -326,6 +326,29 @@ jobs:
           class ReportPdfPlugin : Plugin() {
               private var pendingSaveFile: File? = null
 
+              @PluginMethod
+              fun savePdf(call: PluginCall) {
+                  if (pendingSaveFile != null) {
+                      pendingSaveFile?.delete()
+                      pendingSaveFile = null
+                  }
+                  generatePdf(call) { file ->
+                      try {
+                          pendingSaveFile = file
+                          val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                              addCategory(Intent.CATEGORY_OPENABLE)
+                              type = "application/pdf"
+                              putExtra(Intent.EXTRA_TITLE, file.name)
+                          }
+                          startActivityForResult(call, intent, "savePdfResult")
+                      } catch (error: Exception) {
+                          pendingSaveFile = null
+                          file.delete()
+                          call.reject("باز کردن پنجره انتخاب محل ذخیره PDF ناموفق بود: " + (error.message ?: ""))
+                      }
+                  }
+              }
+
               @ActivityCallback
               private fun savePdfResult(call: PluginCall, result: ActivityResult) {
                   val file = pendingSaveFile
@@ -542,7 +565,7 @@ jobs:
           p=Path("android/app/build.gradle")
           s=p.read_text(encoding="utf-8")
           import re
-          s,n=re.subn(r'versionCode\s+\d+', 'versionCode 36', s, count=1)
+          s,n=re.subn(r'versionCode\s+\d+', 'versionCode 37', s, count=1)
           s2,n2=re.subn(r"versionName\s+['\"][^'\"]+['\"]", 'versionName "1.7.7"', s, count=1)
           if n==0 or n2==0:
               raise SystemExit("Could not safely update Android versionCode/versionName")
@@ -593,11 +616,12 @@ jobs:
           DEX_DIR="$(mktemp -d)"
           unzip -q dist/Gam-be-Gam-ta-Movafaghiat-v1.7.7.apk 'classes*.dex' -d "$DEX_DIR"
           grep -aR -q 'ReportPdfPlugin' "$DEX_DIR" || (echo "::error::ReportPdfPlugin is not compiled into APK DEX files"; exit 1)
+          grep -aR -q 'savePdf' "$DEX_DIR" || (echo "::error::ReportPdfPlugin.savePdf is not compiled into APK DEX files"; exit 1)
           grep -aR -q 'AlarmSoundPickerPlugin' "$DEX_DIR" || (echo "::error::AlarmSoundPickerPlugin is not compiled into APK DEX files"; exit 1)
           grep -aR -q 'ir/sahroud/gambegam/MainActivity' "$DEX_DIR" || (echo "::error::Custom Kotlin MainActivity is not compiled into APK DEX files"; exit 1)
           echo "Verified native custom plugin classes and Kotlin launcher are present in the signed APK."
           BADGING="$("$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt" dump badging dist/Gam-be-Gam-ta-Movafaghiat-v1.7.7.apk)"
-          echo "$BADGING" | grep -F "package: name='ir.sahroud.gambegam' versionCode='36' versionName='1.7.7'"
+          echo "$BADGING" | grep -F "package: name='ir.sahroud.gambegam' versionCode='37' versionName='1.7.7'"
           unzip -p dist/Gam-be-Gam-ta-Movafaghiat-v1.7.7.apk assets/public/index.html > /tmp/gambegam-apk-index.html
           python - <<'PY'
           from pathlib import Path
