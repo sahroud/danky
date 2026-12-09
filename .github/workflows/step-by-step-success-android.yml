@@ -558,6 +558,7 @@ jobs:
                   raise SystemExit(f"Missing Kotlin source: {name}")
           print("Kotlin Gradle plugin configured for Capacitor's Groovy build.")
           PY
+          python -m pip install --quiet pillow
           python - <<'PY'
           from pathlib import Path
           from PIL import Image, ImageDraw
