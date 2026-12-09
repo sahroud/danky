@@ -593,7 +593,7 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon clean assembleRelease
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/گام-به-گام-تا-موفقیت-v1.6.8.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/Gam-be-Gam-ta-Movafaghiat-v1.6.8.apk
           cp ../../index.html dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.8.html
 
       - name: Verify APK package and signature
@@ -601,10 +601,10 @@ jobs:
         shell: bash
         run: |
           BUILD_TOOLS="$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)"
-          "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --verbose dist/گام-به-گام-تا-موفقیت-v1.6.8.apk
-          BADGING="$("$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt" dump badging dist/گام-به-گام-تا-موفقیت-v1.6.8.apk)"
+          "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --verbose dist/Gam-be-Gam-ta-Movafaghiat-v1.6.8.apk
+          BADGING="$("$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt" dump badging dist/Gam-be-Gam-ta-Movafaghiat-v1.6.8.apk)"
           echo "$BADGING" | grep -F "package: name='ir.sahroud.gambegam' versionCode='27' versionName='1.6.8'"
-          unzip -p dist/گام-به-گام-تا-موفقیت-v1.6.8.apk assets/public/index.html > /tmp/gambegam-apk-index.html
+          unzip -p dist/Gam-be-Gam-ta-Movafaghiat-v1.6.8.apk assets/public/index.html > /tmp/gambegam-apk-index.html
           python - <<'PY'
           from pathlib import Path
           source = Path("../../index.html").read_text(encoding="utf-8")
@@ -625,7 +625,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: To-SAHROUD-Step-by-Step-to-Success-v1.6.8-APK-and-HTML
-          path: step-by-step-success-preview/android/android/dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.8.*
+          path: step-by-step-success-preview/android/android/dist/*
           if-no-files-found: error
           retention-days: 30
 
@@ -638,7 +638,7 @@ jobs:
             نسخه ۱.۶.۸ بر پایه فایل HTML هم‌نسخه و با شناسه بسته و کلید امضای ثابت SAHROUD ساخته شده است. فایل HTML دقیق همین انتشار نیز همراه APK ارائه شده است.
             قبل از انتشار عمومی، نصب به‌روزرسانی روی نسخه قبلی و عملکرد اعلان‌ها باید روی دستگاه واقعی آزمایش شود.
           files: |
-            step-by-step-success-preview/android/android/dist/گام-به-گام-تا-موفقیت-v1.6.8.apk
+            step-by-step-success-preview/android/android/dist/Gam-be-Gam-ta-Movafaghiat-v1.6.8.apk
             step-by-step-success-preview/android/android/dist/To-SAHROUD-Step-by-Step-to-Success-v1.6.8.html
           fail_on_unmatched_files: true
           make_latest: true
