@@ -326,6 +326,33 @@ async function currentUser(request, env) {
   });
 }
 
+
+async function requireAdsManager(request, env) {
+  const identity = await verifyFirebaseIdToken(bearerToken(request), env);
+  if (!env?.CORE_DB) throw Object.assign(new Error("core_database_not_configured"), { status: 503 });
+  const accountId = request.headers.get("X-SAHROUD-ACCOUNT");
+  if (!accountId || !/^[0-9a-f-]{36}$/i.test(accountId)) throw Object.assign(new Error("account_context_required"), { status: 400 });
+  const row = await env.CORE_DB.prepare("SELECT p.id AS principal_id, am.account_id, am.role FROM account_identities ai JOIN principals p ON p.id = ai.principal_id JOIN account_memberships am ON am.principal_id = p.id JOIN accounts a ON a.id = am.account_id WHERE ai.provider = 'firebase' AND ai.provider_subject = ? AND p.status = 'active' AND am.account_id = ? AND am.status = 'active' AND a.status = 'active' LIMIT 1").bind(identity.subject, accountId).first();
+  if (!row) throw Object.assign(new Error("account_access_denied"), { status: 403 });
+  if (!["owner", "admin"].includes(row.role)) throw Object.assign(new Error("ads_manager_role_required"), { status: 403 });
+  return { principalId: row.principal_id, accountId: row.account_id, role: row.role };
+}
+async function adsOverview(request, env) {
+  const actor = await requireAdsManager(request, env);
+  const row = await env.CORE_DB.prepare("SELECT (SELECT COUNT(*) FROM ad_customers WHERE account_id = ?) AS customers, (SELECT COUNT(*) FROM ad_contracts c JOIN ad_customers cu ON cu.id = c.customer_id WHERE cu.account_id = ? AND c.status = 'active') AS active_contracts, (SELECT COUNT(*) FROM ad_campaigns ca JOIN ad_contracts c ON c.id = ca.contract_id JOIN ad_customers cu ON cu.id = c.customer_id WHERE cu.account_id = ? AND ca.status = 'pending_review') AS pending_review, (SELECT COUNT(*) FROM ad_campaigns ca JOIN ad_contracts c ON c.id = ca.contract_id JOIN ad_customers cu ON cu.id = c.customer_id WHERE cu.account_id = ? AND ca.status = 'published') AS published_campaigns").bind(actor.accountId, actor.accountId, actor.accountId, actor.accountId).first();
+  return json({ overview: row || {}, account_id: actor.accountId, api_version: API_VERSION });
+}
+async function adsCustomers(request, env) {
+  const actor = await requireAdsManager(request, env);
+  const result = await env.CORE_DB.prepare("SELECT id, display_name, contact_name, email, phone, status, created_at, updated_at FROM ad_customers WHERE account_id = ? ORDER BY created_at DESC LIMIT 200").bind(actor.accountId).all();
+  return json({ customers: result?.results || [], count: result?.results?.length || 0, account_id: actor.accountId });
+}
+async function adsContracts(request, env) {
+  const actor = await requireAdsManager(request, env);
+  const result = await env.CORE_DB.prepare("SELECT c.id, c.customer_id, cu.display_name AS customer_name, c.contract_code, c.starts_at, c.ends_at, c.price_minor, c.currency, c.renewal_mode, c.renewal_period_days, c.auto_renew_enabled, c.next_renewal_at, c.status, c.notes FROM ad_contracts c JOIN ad_customers cu ON cu.id = c.customer_id WHERE cu.account_id = ? ORDER BY c.ends_at DESC LIMIT 200").bind(actor.accountId).all();
+  return json({ contracts: result?.results || [], count: result?.results?.length || 0, account_id: actor.accountId });
+}
+
 async function handle(request, env = {}) {
   const url = new URL(request.url);
   const origin = request.headers.get("Origin");
@@ -365,6 +392,12 @@ async function handle(request, env = {}) {
     response = await listMyAccounts(request, env);
   } else if (request.method === "GET" && url.pathname === "/v1/me") {
     response = await currentUser(request, env);
+  } else if (request.method === "GET" && url.pathname === "/v1/ads/overview") {
+    response = await adsOverview(request, env);
+  } else if (request.method === "GET" && url.pathname === "/v1/ads/customers") {
+    response = await adsCustomers(request, env);
+  } else if (request.method === "GET" && url.pathname === "/v1/ads/contracts") {
+    response = await adsContracts(request, env);
   } else if (url.pathname === "/v1/auth/session") {
     response = json({ error: "method_not_allowed" }, 405, { allow: "POST, OPTIONS" });
   } else if (url.pathname === "/v1/me") {
@@ -394,4 +427,4 @@ export default {
   }
 };
 
-export { handle, API_VERSION, databaseHealth, verifyFirebaseIdToken, resolveCentralIdentity, listMyAccounts };
+export { handle, API_VERSION, databaseHealth, verifyFirebaseIdToken, resolveCentralIdentity, listMyAccounts, requireAdsManager, adsOverview, adsCustomers, adsContracts };
