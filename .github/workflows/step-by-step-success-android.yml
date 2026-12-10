@@ -86,6 +86,7 @@ jobs:
               "window.addEventListener('sahroud:wake-notification-stop'",
               "delays=starts.map(r=>r.delayMinutes)",
               "Number(candidate.duration)||(+$('studyMin').value||45)",
+              "if(day.study!==undefined)$('study').value=day.study||''",
           ]
           for marker in required:
               if marker not in source:
