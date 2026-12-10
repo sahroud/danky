@@ -110,3 +110,12 @@ Not production-ready. Four account-scoped read endpoints, authenticated customer
 - [x] UI regression tests distinguish the stored auto-renew preference from actual scheduled renewal; the form and contract list no longer imply that a renewal scheduler is live.
 
 - [x] Repository inspection found no existing reusable customer media upload service; GitHub Pages/static assets are unsuitable as production customer upload storage. Keep customer upload and public delivery blocked pending a legitimate storage provider/binding.
+
+### Follow-up repository audit (2026-12-10)
+- [x] Verified campaign review request contract against the Worker: `action` accepts only `approve` or `reject`; rejection requires a non-empty reason (maximum 1000 characters). The UI sends the matching `{ action, reason }` body.
+- [x] Verified review persistence is account-scoped and writes approval identity/time or rejection reason; approval transitions only to `approved`, never to `published`.
+- [x] Verified there is no `POST /v1/ads/campaigns/{id}/publish` handler yet; the route currently returns method-not-allowed. Do not expose a publish control until the publication handler and its contract, creative, date, and audit checks are implemented.
+- [x] Re-scanned repository code for reusable image/media upload and R2 integrations. No customer creative upload service or configured R2 integration was found. Existing ad-related CSS in the step-by-step app is presentation styling only, not a shared delivery or upload service; do not treat it as reusable storage infrastructure.
+- [x] Push CI run 499 completed successfully for the current Ad Manager branch head at the time of this audit. PR #6 remains open and draft; no merge, production Worker deployment, or remote D1 migration was performed.
+- [ ] Select and approve a secure object-storage provider/binding before implementing customer image upload. Do not store customer binaries in GitHub Pages or embed them in D1 as a substitute.
+- [ ] Implement manual publication only after storage is available; enforce active contract, approved creative, valid campaign dates, account ownership, and an audit event atomically.
