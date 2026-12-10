@@ -213,4 +213,68 @@ except sqlite3.IntegrityError:
 else:
     raise AssertionError("Campaign with missing contract was accepted")
 
+
+
+# Campaign ownership and lifecycle metadata must be enforced by the database,
+# not only by future API handlers.
+connection.execute(
+    "INSERT INTO ad_customers "
+    "(id, account_id, display_name, created_at, updated_at) "
+    "VALUES ('ad-c2', 'a1', 'Second advertiser', 'now', 'now')"
+)
+connection.execute(
+    "INSERT INTO ad_creatives "
+    "(id, customer_id, title, r2_key, mime_type, byte_size, created_at, updated_at) "
+    "VALUES ('ad-cr3', 'ad-c2', 'Other customer image', 'ads/a1/ad-cr3', "
+    "'image/png', 1024, 'now', 'now')"
+)
+try:
+    connection.execute(
+        "INSERT INTO ad_campaigns "
+        "(id, contract_id, creative_id, name, starts_at, ends_at, created_at, updated_at) "
+        "VALUES ('ad-ca4', 'ad-k1', 'ad-cr3', 'Cross-customer creative', "
+        "'2026-01-01', '2026-02-01', 'now', 'now')"
+    )
+except sqlite3.IntegrityError:
+    pass
+else:
+    raise AssertionError("Campaign accepted a creative owned by another customer")
+
+try:
+    connection.execute(
+        "INSERT INTO ad_campaigns "
+        "(id, contract_id, creative_id, name, starts_at, ends_at, status, "
+        "approved_at, created_at, updated_at) "
+        "VALUES ('ad-ca5', 'ad-k1', 'ad-cr1', 'Approval without actor', "
+        "'2026-01-01', '2026-02-01', 'approved', 'now', 'now', 'now')"
+    )
+except sqlite3.IntegrityError:
+    pass
+else:
+    raise AssertionError("Approved campaign without approver identity was accepted")
+
+try:
+    connection.execute(
+        "INSERT INTO ad_campaigns "
+        "(id, contract_id, creative_id, name, starts_at, ends_at, status, "
+        "approved_by, approved_at, published_at, created_at, updated_at) "
+        "VALUES ('ad-ca6', 'ad-k1', 'ad-cr1', 'Publication without actor', "
+        "'2026-01-01', '2026-02-01', 'published', 'p1', 'now', 'now', 'now', 'now')"
+    )
+except sqlite3.IntegrityError:
+    pass
+else:
+    raise AssertionError("Published campaign without publisher identity was accepted")
+
+connection.execute(
+    "INSERT INTO ad_campaigns "
+    "(id, contract_id, creative_id, name, starts_at, ends_at, status, "
+    "approved_by, approved_at, published_by, published_at, created_at, updated_at) "
+    "VALUES ('ad-ca7', 'ad-k1', 'ad-cr1', 'Valid published campaign', "
+    "'2026-01-01', '2026-02-01', 'published', 'p1', 'now', 'p1', 'now', 'now', 'now')"
+)
+assert connection.execute(
+    "SELECT status FROM ad_campaigns WHERE id = 'ad-ca7'"
+).fetchone()[0] == "published"
+
 print("SAHROUD Central schema tests passed")
