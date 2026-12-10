@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { API_VERSION, resolveCentralIdentity, validateCustomerInput, validateContractInput, normalizeContractDate, readAdsJson, resolveAdsManagerAccount } from "../src/index.js";
+import worker, { API_VERSION, resolveCentralIdentity, validateCustomerInput, validateContractInput, normalizeContractDate, readAdsJson, resolveAdsManagerAccount, persistAdsCustomer, persistAdsContract } from "../src/index.js";
 
 const request = (path, options = {}) =>
   new Request("https://central.example" + path, options);
@@ -475,4 +475,110 @@ test("advertising account authorization rejects malformed account IDs and missin
     resolveAdsManagerAccount({}, { subject: "s" }, "00000000-0000-4000-8000-000000000001"),
     error => error.status === 503 && error.message === "core_database_not_configured"
   );
+});
+
+
+function mutationDatabase({ customer = { id: "customer-1" }, duplicate = null, failBatch = null } = {}) {
+  const prepared = [];
+  const batches = [];
+  return {
+    prepared,
+    batches,
+    prepare(sql) {
+      let values = [];
+      const statement = {
+        sql,
+        bind(...args) { values = args; return this; },
+        async first() {
+          if (sql.includes("FROM ad_customers WHERE id = ? AND account_id = ?")) return customer;
+          if (sql.includes("FROM ad_contracts WHERE contract_code = ?")) return duplicate;
+          return null;
+        },
+        values: () => values
+      };
+      prepared.push(statement);
+      return statement;
+    },
+    async batch(statements) {
+      if (failBatch) throw failBatch;
+      batches.push(statements.map(statement => ({ sql: statement.sql, values: statement.values() })));
+      return [];
+    }
+  };
+}
+
+test("customer persistence writes account-scoped customer and success audit atomically", async () => {
+  const db = mutationDatabase();
+  const actor = { principalId: "principal-1", accountId: "account-1" };
+  const input = { display_name: "شرکت نمونه", contact_name: null, email: null, phone: null };
+  const result = await persistAdsCustomer({ CORE_DB: db }, actor, input);
+  assert.equal(result.customer.display_name, "شرکت نمونه");
+  assert.equal(result.customer.status, "active");
+  assert.equal(result.account_id, "account-1");
+  assert.equal(db.batches.length, 1);
+  assert.equal(db.batches[0].length, 2);
+  assert.match(db.batches[0][0].sql, /INSERT INTO ad_customers/);
+  assert.equal(db.batches[0][0].values[1], "account-1");
+  assert.match(db.batches[0][1].sql, /INSERT INTO ad_audit_events/);
+  assert.equal(db.batches[0][1].values[1], "principal-1");
+  assert.equal(db.batches[0][1].values[3], "customer.created");
+});
+
+test("contract persistence verifies customer account and records a draft plus audit atomically", async () => {
+  const db = mutationDatabase();
+  const actor = { principalId: "principal-1", accountId: "account-1" };
+  const input = {
+    customer_id: "customer-1", contract_code: "AD-1406-01",
+    starts_at: "2026-12-10T00:00:00.000Z", ends_at: "2027-01-10T00:00:00.000Z",
+    price_minor: 2500000, currency: "IRR", renewal_mode: "automatic",
+    renewal_period_days: 30, auto_renew_enabled: 1, notes: null
+  };
+  const result = await persistAdsContract({ CORE_DB: db }, actor, input);
+  assert.equal(result.contract.status, "draft");
+  assert.equal(result.contract.auto_renew_enabled, 1);
+  assert.equal(result.account_id, "account-1");
+  assert.match(db.prepared[0].sql, /account_id = \? AND status = 'active'/);
+  assert.deepEqual(db.prepared[0].values(), ["customer-1", "account-1"]);
+  assert.equal(db.batches.length, 1);
+  assert.equal(db.batches[0].length, 2);
+  assert.match(db.batches[0][0].sql, /INSERT INTO ad_contracts/);
+  assert.match(db.batches[0][0].sql, /'draft'/);
+  assert.equal(db.batches[0][0].values[1], "customer-1");
+  assert.match(db.batches[0][1].sql, /INSERT INTO ad_audit_events/);
+  assert.equal(db.batches[0][1].values[1], "principal-1");
+  assert.equal(db.batches[0][1].values[4], "contract.created");
+});
+
+test("contract persistence refuses a customer outside the selected account", async () => {
+  const db = mutationDatabase({ customer: null });
+  await assert.rejects(
+    persistAdsContract({ CORE_DB: db }, { principalId: "principal-1", accountId: "account-1" }, {
+      customer_id: "customer-other-account", contract_code: "AD-OTHER"
+    }),
+    error => error.status === 404 && error.message === "customer_not_found_in_account"
+  );
+  assert.equal(db.batches.length, 0);
+});
+
+test("contract persistence rejects duplicate codes before mutation", async () => {
+  const db = mutationDatabase({ duplicate: { id: "existing-contract" } });
+  await assert.rejects(
+    persistAdsContract({ CORE_DB: db }, { principalId: "principal-1", accountId: "account-1" }, {
+      customer_id: "customer-1", contract_code: "AD-DUP"
+    }),
+    error => error.status === 409 && error.message === "contract_code_already_exists"
+  );
+  assert.equal(db.batches.length, 0);
+});
+
+test("customer and contract audit records share the D1 batch with their data writes", async () => {
+  const failure = new Error("simulated D1 batch failure");
+  const db = mutationDatabase({ failBatch: failure });
+  await assert.rejects(
+    persistAdsCustomer({ CORE_DB: db }, { principalId: "p", accountId: "a" }, {
+      display_name: "نمونه", contact_name: null, email: null, phone: null
+    }),
+    /simulated D1 batch failure/
+  );
+  assert.equal(db.batches.length, 0);
 });
