@@ -349,9 +349,12 @@ connection.execute(
 )
 try:
     connection.execute(
-        "INSERT INTO ad_platform_admins (principal_id, status, granted_at, revoked_at) VALUES ('p1', 'active', 'now', 'now')"
+        "UPDATE ad_platform_admins SET status = 'revoked' WHERE principal_id = 'p1'"
     )
 except sqlite3.IntegrityError:
     pass
 else:
-    raise AssertionError("Active platform admin with revoked_at was accepted")
+    raise AssertionError("Revoked platform admin without revoked_at was accepted")
+connection.execute(
+    "UPDATE ad_platform_admins SET status = 'revoked', revoked_at = 'now' WHERE principal_id = 'p1'"
+)
