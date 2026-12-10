@@ -30,6 +30,16 @@ test("advertising account picker filters out non-manager roles", async () => {
   assert.match(html, /مدیر کل تبلیغات/);
 });
 
+test("campaign review actions are separate from manual publication and require rejection reason", async () => {
+  const html = await readFile(new URL("../admin/ads.html", import.meta.url), "utf8");
+  assert.match(html, /data-action="approve"/);
+  assert.match(html, /data-action="reject"/);
+  assert.match(html, /\/v1\/ads\/campaigns\/"+campaignId+"\/review/);
+  assert.match(html, /دلیل رد کمپین را وارد کنید \(اجباری\)/);
+  assert.match(html, /تأیید به معنی انتشار نیست/);
+  assert.match(html, /انتشار آن همچنان نیازمند اقدام دستی جداگانه است/);
+});
+
 test("advertising dashboard exposes customer and draft contract forms wired to POST APIs", async () => {
   const html = await readFile(new URL("../admin/ads.html", import.meta.url), "utf8");
   assert.match(html, /id="customerForm"/);
