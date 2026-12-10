@@ -26,8 +26,9 @@ This checklist tracks real implementation separately from design. An unchecked i
 - [x] Read-only customer list endpoint: `GET /v1/ads/customers` (account-scoped).
 - [x] Read-only contract list endpoint: `GET /v1/ads/contracts` (account-scoped).
 - [x] Read-only overview endpoint: `GET /v1/ads/overview`.
-- [ ] Customer create/update.
-- [ ] Contract create/update/cancel.
+- [x] Customer create API (account-scoped; bounded JSON body; field validation; audit event).
+- [x] Contract create API (customer must belong to selected account; date/price/renewal validation; draft-only creation; audit event).
+- [ ] Customer/contract update and cancellation.
 - [ ] Creative upload-intent and upload-completion verification.
 - [ ] Campaign create/edit/submit-for-review.
 - [ ] Separate approve and manual publish actions.
@@ -45,8 +46,8 @@ This checklist tracks real implementation separately from design. An unchecked i
 ### Management UI
 - [x] Read-only Persian RTL dashboard with Google/Firebase sign-in, account selection, summary cards, customer list and contract list (`admin/ads.html`).
 - [ ] Dashboard pending-review action queue.
-- [ ] Customer create/edit form.
-- [ ] Contract create/edit form with start/end date and auto-renew toggle.
+- [ ] Customer create/edit form wired to the new create API.
+- [ ] Contract create/edit form wired to the new create API, with start/end date and auto-renew toggle.
 - [ ] Creative upload and preview.
 - [ ] Campaign targeting: All products or selected products.
 - [ ] Explicit approval and separate Publish button.
@@ -55,6 +56,7 @@ This checklist tracks real implementation separately from design. An unchecked i
 
 ### Quality and release
 - [ ] Unit tests for every authorization and lifecycle rule.
+- [x] Pure input-validation tests for customer and contract creation; full authenticated D1 mutation integration tests still required.
 - [ ] Cross-account access tests for every resource type.
 - [ ] Delivery tests for all/selected scope and date boundaries.
 - [ ] Renewal idempotency tests including repeated scheduled invocation.
@@ -68,4 +70,4 @@ This checklist tracks real implementation separately from design. An unchecked i
 
 ## Current release status
 
-Not production-ready. Three account-scoped, read-only API routes and a read-only Persian dashboard are committed on `feat/sahroud-ad-manager-ui`. GitHub Actions passed 43 tests and central D1 schema validation on the latest tested revision. The dashboard still requires the existing Firebase Web App public configuration and a browser sign-in smoke test. No production Worker deployment or remote D1 migration was performed. Customer/contract writes, R2 binding, scheduled renewal job, and public ad-delivery endpoint remain unimplemented. Do not treat this branch as production functionality.
+Not production-ready. Three account-scoped read endpoints and a read-only Persian dashboard are committed on `feat/sahroud-ad-manager-ui`. Account-scoped customer and draft-contract creation APIs have now been added with validation and audit events; their CI run is pending and authenticated D1 mutation integration tests remain required. The dashboard still requires the existing Firebase Web App public configuration and a browser sign-in smoke test. No production Worker deployment or remote D1 migration was performed. Customer/contract writes, R2 binding, scheduled renewal job, and public ad-delivery endpoint remain unimplemented. Do not treat this branch as production functionality.
