@@ -47,7 +47,9 @@ test("advertising dashboard exposes customer and draft contract forms wired to P
   assert.match(html, /method:"POST",body:\{display_name:/);
   assert.match(html, /method:"POST",body:\{customer_id:/);
   assert.match(html, /قرارداد به‌صورت پیش‌نویس ثبت شد/);
-  assert.match(html, /تمدید خودکار قرارداد/);
+  assert.match(html, /درخواست تمدید خودکار قرارداد/);
+  assert.match(html, /زمان‌بند و اجرای واقعی تمدید خودکار هنوز راه‌اندازی نشده است/);
+  assert.match(html, /درخواست‌شده/);
 });
 
 
