@@ -47,7 +47,7 @@ This checklist tracks real implementation separately from design. An unchecked i
 - [x] Reject action with required reason and audit event. [ ] Pause/archive actions.
 - [ ] Public delivery endpoint with server-side eligibility filtering.
 - [x] Success audit events for customer, contract and campaign submit/review mutations. [ ] Denied-mutation audit coverage.
-- [ ] Scheduled idempotent contract renewal; no payment collection implied.
+- [ ] Scheduled idempotent contract renewal; the current auto-renew field stores the requested setting only and does not run renewals; no payment collection implied.
 
 ### Storage
 - [ ] Confirm an account-eligible storage provider and exact bucket/binding name.
@@ -60,7 +60,7 @@ This checklist tracks real implementation separately from design. An unchecked i
 - [x] Persian RTL dashboard with Google/Firebase sign-in, account selection, summary cards, customer list and contract list (`admin/ads.html`); tenant data is cleared on account switch, failed refresh and sign-out.
 - [x] Per-account campaign table exposes approve/reject actions for `pending_review` campaigns; rejection requires a reason, approval does not publish, and the dashboard refreshes after review. [ ] Global cross-account pending-review queue remains future work.
 - [x] Customer creation form wired to the account-scoped create API.
-- [x] Draft-contract creation form wired to the account-scoped create API, with start/end date and auto-renew toggle.
+- [x] Draft-contract creation form wired to the account-scoped create API, with start/end date and auto-renew setting; UI explicitly states the renewal scheduler is not yet implemented.
 - [x] Ignore late dashboard responses from a previous account/load so stale data cannot overwrite the current tenant view.
 - [x] Prevent duplicate customer/contract form submissions while a request is in progress; only update the initiating account's UI after completion.
 - [ ] Creative upload and preview (blocked on storage provider).
@@ -106,3 +106,5 @@ Not production-ready. Four account-scoped read endpoints, authenticated customer
 - `resolveAdsManagerAccount` permits an active platform operator to administer advertising for an explicitly supplied active account; account owners/admins retain their existing account-only access.
 - The grant is not self-service. Provision only after identity verification through trusted database administration; never infer it from account ownership. This role does not grant access to Family Guard or other product operational data.
 - This is authorization groundwork only: a platform-wide account directory, global review queue and UI controls remain future work.
+
+- [x] UI regression tests distinguish the stored auto-renew preference from actual scheduled renewal; the form and contract list no longer imply that a renewal scheduler is live.
