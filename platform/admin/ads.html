@@ -19,7 +19,7 @@ button,input,select{font:inherit}button{border:0;border-radius:12px;padding:11px
 .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.field label{display:block;font-size:12px;color:var(--muted);margin:0 0 6px}.field input,.field select{width:100%;border:1px solid var(--line);background:#fbfdfb;border-radius:11px;padding:12px;min-width:0;color:var(--ink)}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:560px;font-size:13px}th,td{text-align:right;padding:12px 10px;border-bottom:1px solid #edf2ee;white-space:nowrap}th{color:var(--muted);font-weight:normal;background:#fbfdfb}
 .empty{padding:20px;text-align:center;color:var(--muted);font-size:13px}.account-row{display:flex;gap:10px;align-items:end;flex-wrap:wrap}.account-row .field{flex:1;min-width:200px}
-.note{font-size:11px;color:var(--muted);line-height:1.9;margin-top:10px}
+.note{font-size:11px;color:var(--muted);line-height:1.9;margin-top:10px}.preview-img{display:block;max-width:100%;max-height:320px;object-fit:contain;border:1px solid var(--line);border-radius:14px;background:#f8fbf9;margin-top:12px}.preview-meta{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.8}
 @media(max-width:700px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.form-grid{grid-template-columns:1fr}.top{align-items:flex-start}h1{font-size:18px}.card{padding:14px}}
 </style>
 </head>
@@ -93,13 +93,20 @@ button,input,select{font:inherit}button{border:0;border-radius:12px;padding:11px
   <div class="section-head"><h2>قراردادهای تبلیغاتی</h2><span class="sub" id="contractCount"></span></div>
   <div class="table-wrap"><table><thead><tr><th>کد قرارداد</th><th>مشتری</th><th>شروع</th><th>پایان</th><th>تمدید خودکار</th><th>وضعیت</th></tr></thead><tbody id="contractsBody"></tbody></table></div>
  </section>
+ <section class="card panel" id="localCreativePreview">
+  <div class="section-head"><h2>پیش‌نمایش محلی تصویر تبلیغ</h2><span class="sub">آزمایشی</span></div>
+  <div class="field"><label for="creativeFile">انتخاب تصویر از گوشی یا رایانه</label><input id="creativeFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></div>
+  <p class="note">این پیش‌نمایش فقط داخل همین مرورگر انجام می‌شود. فایل به سرور، GitHub یا فضای ابری ارسال و ذخیره نمی‌شود.</p>
+  <img id="creativePreview" class="preview-img hidden" alt="پیش‌نمایش تصویر تبلیغ">
+  <div id="creativePreviewMeta" class="preview-meta" aria-live="polite">هنوز تصویری انتخاب نشده است.</div>
+ </section>
  <section class="card panel">
   <div class="section-head"><h2>کارزارهای تبلیغاتی</h2><span class="sub" id="campaignCount"></span></div>
   <p class="sub">این بخش فقط وضعیت کارزارها را نمایش می‌دهد؛ تأیید و انتشار دستی تا آماده‌شدن ذخیره‌سازی امن تصویر غیرفعال است.</p>
   <div class="table-wrap"><table><thead><tr><th>نام کارزار</th><th>مشتری</th><th>قرارداد</th><th>تصویر</th><th>شروع</th><th>پایان</th><th>وضعیت</th></tr></thead><tbody id="campaignsBody"></tbody></table></div>
  </section>
  <div id="dataStatus" class="status">اطلاعات از API مرکزی خوانده می‌شود.</div>
- <div class="note">ثبت مشتری و ایجاد قرارداد پیش‌نویس در این نسخه فعال است. بارگذاری و پیش‌نمایش تصویر، بررسی و تأیید کمپین و انتشار عمومی هنوز تکمیل نشده‌اند. قرارداد تازه تا زمان بررسی و اقدام جداگانه مدیر، پیش‌نویس باقی می‌ماند؛ انتشار تبلیغ همیشه دستی است.</div>
+ <div class="note">ثبت مشتری و ایجاد قرارداد پیش‌نویس فعال است. پیش‌نمایش تصویر فقط محلی است؛ بارگذاری امن، بررسی و تأیید کمپین و انتشار عمومی هنوز تکمیل نشده‌اند. قرارداد تازه تا زمان بررسی و اقدام جداگانه مدیر، پیش‌نویس باقی می‌ماند؛ انتشار تبلیغ همیشه دستی است.</div>
 </section>
 </main>
 <script type="module">
@@ -107,6 +114,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebas
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
 
 const API="https://sahroud-central-api.sahroud.workers.dev";
+let localCreativePreviewUrl=null;
 const $=id=>document.getElementById(id);
 let app=null,auth=null,currentUser=null,accounts=[],activeAccount="",dashboardLoadId=0;
 const stored=()=>{try{return JSON.parse(localStorage.getItem("sahroud_ads_firebase_config")||"null")}catch{return null}};
@@ -135,6 +143,28 @@ $("accountSelect").addEventListener("change",async e=>{activeAccount=e.target.va
 $("refresh").addEventListener("click",async()=>{clearDashboardData();try{await loadDashboard()}catch(e){clearDashboardData();showStatus("dataStatus",friendly(e),"error")}});
 $("customerForm").addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget;if(!setFormBusy(form,true))return;const submittedAccount=activeAccount;try{await api("/v1/ads/customers",{method:"POST",body:{display_name:$("customerName").value,contact_name:$("contactName").value,email:$("customerEmail").value,phone:$("customerPhone").value}});$("customerForm").reset();if(activeAccount===submittedAccount){showStatus("dataStatus","مشتری با موفقیت ثبت شد.");await loadDashboard()}}catch(err){if(activeAccount===submittedAccount)showStatus("dataStatus",friendly(err),"error")}finally{setFormBusy(form,false)}});
 $("contractForm").addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget;if(!setFormBusy(form,true))return;const submittedAccount=activeAccount;try{await api("/v1/ads/contracts",{method:"POST",body:{customer_id:$("contractCustomer").value,contract_code:$("contractCode").value,starts_at:$("contractStart").value,ends_at:$("contractEnd").value,price_minor:Number($("contractPrice").value||0),renewal_period_days:Number($("renewalDays").value||30),auto_renew_enabled:$("autoRenew").checked}});$("contractForm").reset();$("autoRenew").checked=true;$("renewalDays").value="30";if(activeAccount===submittedAccount){showStatus("dataStatus","قرارداد به‌صورت پیش‌نویس ثبت شد؛ هنوز منتشر نشده است.");await loadDashboard()}}catch(err){if(activeAccount===submittedAccount)showStatus("dataStatus",friendly(err),"error")}finally{setFormBusy(form,false)}});
+$("creativeFile").addEventListener("change",e=>{
+ const file=e.target.files?.[0];
+ if(localCreativePreviewUrl){URL.revokeObjectURL(localCreativePreviewUrl);localCreativePreviewUrl=null}
+ $("creativePreview").removeAttribute("src");
+ $("creativePreview").classList.add("hidden");
+ if(!file){$("creativePreviewMeta").textContent="هنوز تصویری انتخاب نشده است.";return}
+ if(!["image/png","image/jpeg","image/webp","image/gif"].includes(file.type)){
+  $("creativePreviewMeta").textContent="فرمت تصویر پشتیبانی نمی‌شود.";
+  e.target.value="";
+  return;
+ }
+ if(file.size>10*1024*1024){
+  $("creativePreviewMeta").textContent="حجم تصویر باید حداکثر ۱۰ مگابایت باشد.";
+  e.target.value="";
+  return;
+ }
+ localCreativePreviewUrl=URL.createObjectURL(file);
+ $("creativePreview").src=localCreativePreviewUrl;
+ $("creativePreview").classList.remove("hidden");
+ $("creativePreviewMeta").textContent=file.name+" — "+(file.size/1024/1024).toFixed(2)+" مگابایت؛ فقط پیش‌نمایش محلی، بدون بارگذاری.";
+});
+window.addEventListener("beforeunload",()=>{if(localCreativePreviewUrl)URL.revokeObjectURL(localCreativePreviewUrl)});
 const c=stored();if(c){setConfigFields(c);try{initFirebase(c)}catch(e){showStatus("loginStatus",friendly(e),"error")}}
 </script>
 </body>
