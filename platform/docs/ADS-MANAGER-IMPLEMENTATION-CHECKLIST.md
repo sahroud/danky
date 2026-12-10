@@ -46,8 +46,8 @@ This checklist tracks real implementation separately from design. An unchecked i
 ### Management UI
 - [x] Read-only Persian RTL dashboard with Google/Firebase sign-in, account selection, summary cards, customer list and contract list (`admin/ads.html`).
 - [ ] Dashboard pending-review action queue.
-- [ ] Customer create/edit form wired to the new create API.
-- [ ] Contract create/edit form wired to the new create API, with start/end date and auto-renew toggle.
+- [x] Customer creation form wired to the account-scoped create API.
+- [x] Draft-contract creation form wired to the account-scoped create API, with start/end date and auto-renew toggle.
 - [ ] Creative upload and preview.
 - [ ] Campaign targeting: All products or selected products.
 - [ ] Explicit approval and separate Publish button.
@@ -56,12 +56,14 @@ This checklist tracks real implementation separately from design. An unchecked i
 
 ### Quality and release
 - [ ] Unit tests for every authorization and lifecycle rule.
-- [x] Pure input-validation tests for customer and contract creation; full authenticated D1 mutation integration tests still required.
+- [x] Pure input-validation tests for customer and contract creation.
+- [x] Isolated account authorization tests for owner/admin, member, missing membership, malformed account ID and missing D1.
+- [ ] Full authenticated D1 mutation integration tests remain required.
 - [ ] Cross-account access tests for every resource type.
 - [ ] Delivery tests for all/selected scope and date boundaries.
 - [ ] Renewal idempotency tests including repeated scheduled invocation.
 - [ ] R2 upload rejection tests.
-- [x] Run API/auth tests and D1 schema validation in GitHub Actions on this branch (51 tests passed; schema validation passed on commit `b8ce4822b4efe67511ea1d2afdd81966eeae7820`).
+- [x] Run API/auth tests and D1 schema validation in GitHub Actions on this branch (51 tests passed; schema validation passed on commit `b8ce4822b4efe67511ea1d2afdd81966eeae7820` (earlier baseline; new security tests are pending CI).).
 - [ ] Browser end-to-end test of the dashboard with a real Firebase Web App config.
 - [ ] Verify D1 migration ledger before any production migration.
 - [ ] Deploy Worker and static UI only after tests pass.
@@ -70,4 +72,4 @@ This checklist tracks real implementation separately from design. An unchecked i
 
 ## Current release status
 
-Not production-ready. Three account-scoped read endpoints and a read-only Persian dashboard are committed on `feat/sahroud-ad-manager-ui`. Account-scoped customer and draft-contract creation APIs and Persian dashboard forms have now been added with validation and audit events. GitHub Actions passed 51 tests and central D1 schema validation on commit `b8ce4822b4efe67511ea1d2afdd81966eeae7820`; authenticated D1 mutation integration tests and a real browser sign-in smoke test remain required. The dashboard still requires the existing Firebase Web App public configuration and a browser sign-in smoke test. No production Worker deployment or remote D1 migration was performed. Customer/contract writes, R2 binding, scheduled renewal job, and public ad-delivery endpoint remain unimplemented. Do not treat this branch as production functionality.
+Not production-ready. Three account-scoped read endpoints and a read-only Persian dashboard are committed on `feat/sahroud-ad-manager-ui`. Account-scoped customer and draft-contract creation APIs and Persian dashboard forms have been added with validation and audit events. The dashboard now accurately distinguishes enabled customer/contract creation from unfinished creative upload and campaign publishing. Additional focused authorization tests have been added; their CI run is pending. Full authenticated D1 mutation integration tests and a real browser sign-in smoke test remain required. The dashboard still requires the existing Firebase Web App public configuration and a browser sign-in smoke test. No production Worker deployment or remote D1 migration was performed. Customer/contract writes, R2 binding, scheduled renewal job, and public ad-delivery endpoint remain unimplemented. Do not treat this branch as production functionality.
