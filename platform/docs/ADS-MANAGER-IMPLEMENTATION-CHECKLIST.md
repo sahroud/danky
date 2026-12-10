@@ -6,7 +6,7 @@ This checklist tracks real implementation separately from design. An unchecked i
 
 - [x] Existing central D1 binding is `CORE_DB`.
 - [x] Existing Firebase bearer-token verification and central identity resolution are available in `src/index.js`.
-- [x] Existing advertising schema is in `migrations/0005_ads_manager.sql`; customer-to-contract and contract-to-campaign lookup indexes are included.
+- [x] Advertising schema is in `migrations/0005_ads_manager.sql`, with campaign integrity triggers in `migrations/0006_ads_campaign_integrity.sql`; triggers enforce same-customer creative ownership and approval/publication actor+timestamp metadata on inserts and updates.
 - [x] Existing central product registry is in `migrations/0001_core.sql`.
 - [x] API includes four account-scoped advertising read routes (overview, customers, contracts, campaigns), plus authenticated customer and draft-contract creation routes.
 - [x] Existing admin launcher remains intact; a separate Persian RTL advertising dashboard is available at `admin/ads.html`.
@@ -69,7 +69,7 @@ This checklist tracks real implementation separately from design. An unchecked i
 - [ ] Mobile RTL layout and Persian numeral/date presentation.
 
 ### Quality and release
-- [ ] Unit tests for every remaining authorization and lifecycle rule (the account-scoped overview/customer/contract reads now have query-binding coverage).
+- [ ] Unit tests for every remaining authorization and lifecycle rule (account-scoped reads have query-binding coverage; migration tests cover campaign creative ownership and approval/publication metadata on insert and update).
 - [x] Pure input-validation tests for customer and contract creation.
 - [x] Isolated account authorization tests for owner/admin, member, missing membership, malformed account ID and missing D1.
 - [x] Isolated D1 persistence tests verify account scoping, draft-only contract creation, audit batching, cross-account rejection and duplicate-contract rejection.
@@ -91,6 +91,6 @@ This checklist tracks real implementation separately from design. An unchecked i
 - [ ] Smoke-test production health, authenticated admin API and public delivery.
 - [ ] Preserve rollback instructions and existing product routes.
 
-## Current release status
+- [x] Campaign-integrity migration tests cover cross-customer creative rejection and require approver/publisher identity plus timestamps on insert and update; CI result for the latest test commit is pending.\n\n## Current release status
 
 Not production-ready. Four account-scoped read endpoints, authenticated customer and draft-contract creation, and a Persian RTL dashboard with customer/contract forms are committed on `feat/sahroud-ad-manager-ui`. The UI guards against duplicate form submissions, ignores late responses from earlier account/dashboard loads, and clears tenant data when the Firebase session ends. The latest auth-state cleanup regression test passed both push and pull-request CI runs (423 and 424) for commit `c9e861118f4ca611c0b4869be0ab83155320d622`. Full authenticated D1 mutation integration tests and a real browser sign-in smoke test remain required. The dashboard still requires the existing Firebase Web App public configuration and a browser sign-in smoke test. No production Worker deployment or remote D1 migration was performed. Cloudflare R2 is not activated: the dashboard currently shows no R2 binding, and the subscription checkout requires billing details plus overage authorization. No fabricated billing details or workaround will be used. Customer/contract creation code is implemented in this branch but is not deployed to production; creative upload, campaign creation/lifecycle, scheduled renewal job, and public ad-delivery endpoint remain unimplemented. Do not treat this branch as production functionality.
