@@ -1,6 +1,6 @@
 # SAHROUD Ad Manager — API and rollout design
 
-Status: partially implemented design specification. The branch now contains account-scoped overview/customer/contract/campaign reads and authenticated customer plus draft-contract creation, with a Persian RTL dashboard. Creative upload, campaign creation and lifecycle transitions, public delivery, scheduled renewal, real-browser sign-in, and production rollout remain unimplemented. This document describes the intended complete lifecycle; do not describe the service as operational until all release gates are verified.
+Status: partially implemented design specification. The branch now contains account-scoped overview/customer/contract/campaign reads and authenticated customer plus draft-contract creation, with a Persian RTL dashboard. Creative upload, campaign creation, public delivery, scheduled renewal, real-browser sign-in, and production rollout remain unimplemented. A limited account-scoped campaign review lifecycle (draft submission, approve/reject) is implemented but cannot yet be reached from the dashboard because campaign creation and creative upload are blocked. This document describes the intended complete lifecycle; do not describe the service as operational until all release gates are verified.
 
 ## Decisions
 
@@ -69,14 +69,14 @@ A scheduled Worker job may process due contracts in bounded batches. For each el
 
 ## Migration and deployment gate
 
-The current branch contains migrations `0001_core.sql`, `0002_portfolio_products.sql`, and `0005_ads_manager.sql`. Migration 0005 includes the ad tables and account/customer/contract/campaign lookup indexes. Preserve this numbering; do not renumber or rerun existing migrations. Before applying migration 0005 to production, verify the D1 migration ledger and confirm it has not already been applied. Do not run production migrations as part of a code-only change.
+The current branch contains core migrations and advertising migrations `0005_ads_manager.sql`, `0006_ads_campaign_integrity.sql`, and `0007_ads_campaign_review.sql`. Migration 0007 adds the bounded `review_reason` field. Preserve numbering; do not renumber or rerun existing migrations. Verify the D1 migration ledger before any production migration. Do not run production migrations as part of a code-only change.
 
 ## Current branch implementation notes
 
-- API routes currently implemented: `GET /v1/ads/overview`, `GET /v1/ads/customers`, `GET /v1/ads/contracts`, `GET /v1/ads/campaigns`, `POST /v1/ads/customers`, and `POST /v1/ads/contracts`. Campaign POST and all campaign lifecycle mutations remain disabled (405).
+- API routes currently implemented: `GET /v1/ads/overview`, `GET /v1/ads/customers`, `GET /v1/ads/contracts`, `GET /v1/ads/campaigns`, `POST /v1/ads/customers`, `POST /v1/ads/contracts`, `POST /v1/ads/campaigns/:id/submit-review`, and `POST /v1/ads/campaigns/:id/review`. Campaign creation, publication, pause, and public delivery remain disabled.
 - Both POST routes require Firebase bearer authentication, explicit `X-SAHROUD-ACCOUNT`, active account membership and `owner`/`admin` role. Customer and contract data writes are batched with audit records; contract creation is draft-only.
 - The dashboard at `platform/admin/ads.html` supports Firebase Google sign-in, account selection, summary, customer, contract and campaign lists, plus customer/draft-contract forms. It clears displayed tenant data before account switching, on failed refresh, and on sign-out to avoid stale cross-account information. It still needs Firebase public web-app configuration and a real-browser sign-in test.
-- Automated tests cover unauthenticated access denial on all four advertising read routes, owner/admin-only account authorization, tenant-scoped read queries, and disabled campaign mutations. These use mocked D1/auth contexts; they are not a live authenticated D1 integration test.
+- Automated tests cover unauthenticated access denial on advertising routes, owner/admin-only account authorization, tenant-scoped read queries, campaign review input validation, and confirmation that approval is not publication. Schema tests cover bounded review-reason metadata. These use mocked D1/auth contexts; they are not a live authenticated D1 integration test.
 - Latest verified CI for documentation commit `07280213c913b7ab73ade99dc2538413858b1fed`: push run `48483393550` (run 392) and pull-request run `48483400231` (run 393); both completed successfully. These runs validate the branch workflow, but do not constitute a browser sign-in, R2 upload, production deployment, or production D1 migration.
 
 ## Required tests before release
