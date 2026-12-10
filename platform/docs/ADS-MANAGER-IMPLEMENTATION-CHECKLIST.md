@@ -17,13 +17,17 @@ This checklist tracks real implementation separately from design. An unchecked i
 ### Security and tenant boundaries
 - [ ] Define the platform-operator permission model; do not assume account owner is a platform-wide admin.
 - [ ] Scope every customer, contract, creative, campaign and audit query to an authorized account or explicit platform-operator grant.
-- [ ] Reject missing/invalid tokens, inactive principals, inactive memberships and unauthorized roles.
+- [x] Reject missing/invalid tokens through the existing Firebase verifier; require active principal, active membership and `owner`/`admin` role on the new read endpoints.
+- [x] Require explicit `X-SAHROUD-ACCOUNT` and verify membership in that exact account; never trust the header without a D1 membership check.
 - [ ] Validate every referenced customer/contract/creative/product relationship server-side.
 - [ ] Add rate limits and request-body limits to upload and write endpoints.
 
 ### API
-- [ ] Customer list/create/update.
-- [ ] Contract list/create/update/cancel.
+- [x] Read-only customer list endpoint: `GET /v1/ads/customers` (account-scoped).
+- [x] Read-only contract list endpoint: `GET /v1/ads/contracts` (account-scoped).
+- [x] Read-only overview endpoint: `GET /v1/ads/overview`.
+- [ ] Customer create/update.
+- [ ] Contract create/update/cancel.
 - [ ] Creative upload-intent and upload-completion verification.
 - [ ] Campaign create/edit/submit-for-review.
 - [ ] Separate approve and manual publish actions.
@@ -62,4 +66,4 @@ This checklist tracks real implementation separately from design. An unchecked i
 
 ## Current release status
 
-Not production-ready. No advertising API routes, R2 binding, live admin UI, scheduled renewal job, or public ad-delivery endpoint have been verified as deployed. The existing schema and design documents are groundwork only.
+Not production-ready. Three account-scoped, read-only advertising API routes are committed on `feat/sahroud-ad-manager-ui`; they have not been executed against local or production D1 and have not been deployed. Customer/contract writes, R2 binding, live admin UI, scheduled renewal job, and public ad-delivery endpoint remain unimplemented. Do not treat this branch as production functionality.
