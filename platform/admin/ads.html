@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#087f5b">
+<meta name="description" content="پنل مدیریت تبلیغات SAHROUD">
+<title>SAHROUD Ad Manager</title>
+<style>
+:root{color-scheme:light;--green:#087f5b;--green2:#10a875;--ink:#15352c;--muted:#6d827a;--bg:#f3f8f5;--card:#fff;--line:#dce9e1;--soft:#e9f5ee;--warn:#fff5df;--danger:#a33b32}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(180deg,#e9f6ef 0,#f6faf7 240px,var(--bg) 100%);font-family:Tahoma,Arial,sans-serif;color:var(--ink)}
+main{max-width:1120px;margin:auto;padding:20px 14px 42px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 4px 22px}
+.brand{display:flex;align-items:center;gap:12px}.logo{width:48px;height:48px;border-radius:16px;background:linear-gradient(145deg,#0b8d65,#56c69c);display:grid;place-items:center;color:white;font-size:23px;font-weight:bold;box-shadow:0 8px 20px #087f5b30}
+h1{font-size:21px;margin:0 0 5px}.sub{font-size:12px;color:var(--muted)}
+button,input,select{font:inherit}button{border:0;border-radius:12px;padding:11px 15px;background:var(--green);color:white;font-weight:bold;cursor:pointer}button.secondary{background:#e8f3ec;color:var(--green);border:1px solid #cfe5d7}button:disabled{opacity:.5;cursor:not-allowed}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0}.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:17px;box-shadow:0 5px 18px #16432b08;min-width:0}.stat small{color:var(--muted);font-size:12px}.stat strong{display:block;font-size:27px;margin-top:12px;color:var(--green);font-variant-numeric:tabular-nums}
+.section-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}.section-head h2{font-size:16px;margin:0}
+.panel{margin-top:14px}.hidden{display:none!important}.status{padding:10px 12px;border-radius:12px;background:var(--soft);color:var(--green);font-size:13px;line-height:1.8;margin:12px 0}.status.error{background:#fff0ee;color:var(--danger)}.status.warn{background:var(--warn);color:#795411}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.field label{display:block;font-size:12px;color:var(--muted);margin:0 0 6px}.field input,.field select{width:100%;border:1px solid var(--line);background:#fbfdfb;border-radius:11px;padding:12px;min-width:0;color:var(--ink)}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:560px;font-size:13px}th,td{text-align:right;padding:12px 10px;border-bottom:1px solid #edf2ee;white-space:nowrap}th{color:var(--muted);font-weight:normal;background:#fbfdfb}
+.empty{padding:20px;text-align:center;color:var(--muted);font-size:13px}.account-row{display:flex;gap:10px;align-items:end;flex-wrap:wrap}.account-row .field{flex:1;min-width:200px}
+.note{font-size:11px;color:var(--muted);line-height:1.9;margin-top:10px}
+@media(max-width:700px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.form-grid{grid-template-columns:1fr}.top{align-items:flex-start}h1{font-size:18px}.card{padding:14px}}
+</style>
+</head>
+<body>
+<main>
+<header class="top">
+ <div class="brand"><div class="logo">S</div><div><h1>SAHROUD Ad Manager</h1><div class="sub">پنل مدیریت تبلیغات و قراردادها</div></div></div>
+ <button id="signOut" class="secondary hidden" type="button">خروج</button>
+</header>
+<section class="card" id="configCard">
+ <div class="section-head"><h2>راه‌اندازی اتصال Firebase</h2><span class="sub">تنظیم یک‌باره</span></div>
+ <p class="sub">اطلاعات عمومی Web App پروژه Firebase را وارد کنید. این مقادیر رمز عبور یا کلید خصوصی نیستند؛ دامنه سایت را در Firebase Authorized domains و محدودیت API Key تنظیم کنید.</p>
+ <div class="form-grid">
+  <div class="field"><label for="projectId">Firebase Project ID</label><input id="projectId" autocomplete="off" placeholder="project-id"></div>
+  <div class="field"><label for="apiKey">Firebase Web API Key</label><input id="apiKey" autocomplete="off" placeholder="AIza..."></div>
+  <div class="field"><label for="authDomain">Auth Domain</label><input id="authDomain" autocomplete="off" placeholder="project-id.firebaseapp.com"></div>
+  <div class="field"><label for="appId">Firebase App ID</label><input id="appId" autocomplete="off" placeholder="1:...:web:..."></div>
+ </div>
+ <div class="actions"><button id="saveConfig" type="button">ذخیره تنظیمات روی همین دستگاه</button><button id="resetConfig" class="secondary" type="button">پاک‌کردن تنظیمات</button></div>
+ <div class="note">تنظیمات فقط در مرورگر همین دستگاه ذخیره می‌شود. هیچ Secret یا Service Account Key را اینجا وارد نکنید.</div>
+</section>
+<section class="card panel" id="loginCard">
+ <div class="section-head"><h2>ورود مدیر</h2></div>
+ <p class="sub">ورود با حساب Google از طریق Firebase Authentication انجام می‌شود.</p>
+ <button id="signIn" type="button">ورود با Google</button>
+ <div id="loginStatus" class="status warn">ابتدا تنظیمات Firebase را وارد و ذخیره کنید.</div>
+</section>
+<section id="dashboard" class="hidden">
+ <div class="card panel">
+  <div class="section-head"><h2>حساب فعال</h2><span id="who" class="sub"></span></div>
+  <div class="account-row"><div class="field"><label for="accountSelect">انتخاب حساب سازمانی/شخصی</label><select id="accountSelect"></select></div><button id="refresh" type="button">به‌روزرسانی</button></div>
+ </div>
+ <div class="grid">
+  <div class="card stat"><small>مشتریان</small><strong id="statCustomers">—</strong></div>
+  <div class="card stat"><small>قراردادهای فعال</small><strong id="statContracts">—</strong></div>
+  <div class="card stat"><small>در انتظار بررسی</small><strong id="statReview">—</strong></div>
+  <div class="card stat"><small>تبلیغات منتشرشده</small><strong id="statPublished">—</strong></div>
+ </div>
+ <section class="card panel">
+  <div class="section-head"><h2>فهرست مشتریان</h2><span class="sub" id="customerCount"></span></div>
+  <div class="table-wrap"><table><thead><tr><th>نام مشتری</th><th>مسئول تماس</th><th>ایمیل</th><th>تلفن</th><th>وضعیت</th></tr></thead><tbody id="customersBody"></tbody></table></div>
+ </section>
+ <section class="card panel">
+  <div class="section-head"><h2>قراردادهای تبلیغاتی</h2><span class="sub" id="contractCount"></span></div>
+  <div class="table-wrap"><table><thead><tr><th>کد قرارداد</th><th>مشتری</th><th>شروع</th><th>پایان</th><th>تمدید خودکار</th><th>وضعیت</th></tr></thead><tbody id="contractsBody"></tbody></table></div>
+ </section>
+ <div id="dataStatus" class="status">اطلاعات از API مرکزی خوانده می‌شود.</div>
+ <div class="note">این نسخه فقط نمایش اطلاعات است. ایجاد مشتری، ثبت قرارداد، بارگذاری تصویر، تأیید و انتشار تبلیغ تا تکمیل و آزمون مسیرهای نوشتن فعال نیستند. انتشار تبلیغ در همه نسخه‌ها دستی باقی می‌ماند.</div>
+</section>
+</main>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+
+const API="https://sahroud-central-api.sahroud.workers.dev";
+const $=id=>document.getElementById(id);
+let app=null,auth=null,currentUser=null,accounts=[],activeAccount="";
+const stored=()=>{try{return JSON.parse(localStorage.getItem("sahroud_ads_firebase_config")||"null")}catch{return null}};
+function config(){return {projectId:$("projectId").value.trim(),apiKey:$("apiKey").value.trim(),authDomain:$("authDomain").value.trim(),appId:$("appId").value.trim()}}
+function showStatus(id,msg,type=""){const el=$(id);el.textContent=msg;el.className="status "+type}
+function setConfigFields(c){if(!c)return;$("projectId").value=c.projectId||"";$("apiKey").value=c.apiKey||"";$("authDomain").value=c.authDomain||"";$("appId").value=c.appId||""}
+function initFirebase(c){if(!c?.projectId||!c?.apiKey||!c?.authDomain||!c?.appId)throw new Error("firebase_config_incomplete");if(auth)return;app=initializeApp(c);auth=getAuth(app);onAuthStateChanged(auth,user=>{currentUser=user;$("signOut").classList.toggle("hidden",!user);$("loginCard").classList.toggle("hidden",!!user);if(user){$("who").textContent=user.email||user.uid;$("dashboard").classList.remove("hidden");loadAccounts().catch(e=>showStatus("dataStatus",friendly(e),"error"))}else{$("dashboard").classList.add("hidden");accounts=[]}})}
+function friendly(e){const map={auth_not_configured:"تنظیم FIREBASE_PROJECT_ID در Worker انجام نشده است.",authentication_required:"برای ادامه وارد شوید.",account_context_required:"حسابی برای این کار انتخاب نشده است.",account_access_denied:"به این حساب دسترسی ندارید.",ads_manager_role_required:"نقش حساب باید owner یا admin باشد.",network_error:"ارتباط با سرور برقرار نشد.",auth/unauthorized-domain:"دامنه این سایت در Firebase مجاز نشده است.",auth/popup-blocked:"پنجره ورود مسدود شده؛ اجازه Popup بدهید."};return map[e?.code]||map[e?.message]||e?.message||"خطای نامشخص"}
+async function api(path){if(!currentUser)throw new Error("authentication_required");const token=await currentUser.getIdToken();const headers={Authorization:"Bearer "+token,"Accept":"application/json"};if(activeAccount)headers["X-SAHROUD-ACCOUNT"]=activeAccount;const r=await fetch(API+path,{headers,cache:"no-store",credentials:"omit"});const data=await r.json().catch(()=>({}));if(!r.ok){const err=new Error(data.error||"api_error");err.code=data.error;err.status=r.status;throw err}return data}
+async function loadAccounts(){const data=await api("/v1/me/accounts");accounts=data.accounts||[];const sel=$("accountSelect");sel.replaceChildren();for(const a of accounts){const o=document.createElement("option");o.value=a.id;o.textContent=a.name+" — "+a.role;sel.append(o)}if(!accounts.length){showStatus("dataStatus","برای این کاربر حساب فعالی یافت نشد.","warn");return}activeAccount=accounts.some(a=>a.id===activeAccount)?activeAccount:accounts[0].id;sel.value=activeAccount;await loadDashboard()}
+function fmtDate(v){if(!v)return"—";const d=new Date(v);return Number.isNaN(d.getTime())?v:new Intl.DateTimeFormat("fa-IR",{dateStyle:"medium"}).format(d)}
+function cell(v){const td=document.createElement("td");td.textContent=v??"—";return td}
+function row(tbody,values){const tr=document.createElement("tr");values.forEach(v=>tr.append(cell(v)));tbody.append(tr)}
+async function loadDashboard(){showStatus("dataStatus","در حال دریافت اطلاعات...");const [overview,customers,contracts]=await Promise.all([api("/v1/ads/overview"),api("/v1/ads/customers"),api("/v1/ads/contracts")]);const o=overview.overview||{};$("statCustomers").textContent=o.customers??0;$("statContracts").textContent=o.active_contracts??0;$("statReview").textContent=o.pending_review??0;$("statPublished").textContent=o.published_campaigns??0;
+const cb=$("customersBody");cb.replaceChildren();(customers.customers||[]).forEach(c=>row(cb,[c.display_name,c.contact_name,c.email,c.phone,c.status]));if(!customers.count)row(cb,["هنوز مشتری ثبت نشده","","","",""]);$("customerCount").textContent=(customers.count||0)+" مورد";
+const kb=$("contractsBody");kb.replaceChildren();(contracts.contracts||[]).forEach(c=>row(kb,[c.contract_code,c.customer_name,fmtDate(c.starts_at),fmtDate(c.ends_at),c.auto_renew_enabled?"فعال":"غیرفعال",c.status]));if(!contracts.count)row(kb,["هنوز قراردادی ثبت نشده","","","","",""]);$("contractCount").textContent=(contracts.count||0)+" مورد";showStatus("dataStatus","اطلاعات با موفقیت از API مرکزی دریافت شد.","")}
+$("saveConfig").addEventListener("click",()=>{const c=config();if(!c.projectId||!c.apiKey||!c.authDomain||!c.appId){showStatus("loginStatus","همه فیلدهای Firebase باید تکمیل شوند.","error");return}localStorage.setItem("sahroud_ads_firebase_config",JSON.stringify(c));try{initFirebase(c);showStatus("loginStatus","تنظیمات ذخیره شد؛ اکنون ورود با Google را انتخاب کنید.")}catch(e){showStatus("loginStatus",friendly(e),"error")}});
+$("resetConfig").addEventListener("click",()=>{localStorage.removeItem("sahroud_ads_firebase_config");location.reload()});
+$("signIn").addEventListener("click",async()=>{try{if(!auth)initFirebase(stored());const result=await signInWithPopup(auth,new GoogleAuthProvider());currentUser=result.user;await result.user.getIdToken();const token=await result.user.getIdToken();const r=await fetch(API+"/v1/auth/session",{method:"POST",headers:{Authorization:"Bearer "+token,Accept:"application/json"}});const data=await r.json();if(!r.ok)throw Object.assign(new Error(data.error||"auth_error"),{code:data.error});$("loginCard").classList.add("hidden");$("dashboard").classList.remove("hidden");await loadAccounts()}catch(e){showStatus("loginStatus",friendly(e),"error")}});
+$("signOut").addEventListener("click",async()=>{if(auth)await signOut(auth);currentUser=null;$("dashboard").classList.add("hidden");$("loginCard").classList.remove("hidden")});
+$("accountSelect").addEventListener("change",async e=>{activeAccount=e.target.value;try{await loadDashboard()}catch(err){showStatus("dataStatus",friendly(err),"error")}});
+$("refresh").addEventListener("click",async()=>{try{await loadDashboard()}catch(e){showStatus("dataStatus",friendly(e),"error")}});
+const c=stored();if(c){setConfigFields(c);try{initFirebase(c)}catch(e){showStatus("loginStatus",friendly(e),"error")}}
+</script>
+</body>
+</html>
