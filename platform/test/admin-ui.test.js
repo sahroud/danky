@@ -26,3 +26,13 @@ test("advertising account picker filters out non-manager roles", async () => {
   assert.match(html, /filter\(a=>\["owner","admin"\]\.includes\(a\.role\)\)/);
   assert.match(html, /هیچ حسابی با نقش مدیر یا مالک/);
 });
+
+test("advertising dashboard exposes customer and draft contract forms wired to POST APIs", async () => {
+  const html = await readFile(new URL("../admin/ads.html", import.meta.url), "utf8");
+  assert.match(html, /id="customerForm"/);
+  assert.match(html, /id="contractForm"/);
+  assert.match(html, /method:"POST",body:\{display_name:/);
+  assert.match(html, /method:"POST",body:\{customer_id:/);
+  assert.match(html, /قرارداد به‌صورت پیش‌نویس ثبت شد/);
+  assert.match(html, /تمدید خودکار قرارداد/);
+});
