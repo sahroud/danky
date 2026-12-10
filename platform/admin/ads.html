@@ -59,6 +59,33 @@ button,input,select{font:inherit}button{border:0;border-radius:12px;padding:11px
   <div class="card stat"><small>تبلیغات منتشرشده</small><strong id="statPublished">—</strong></div>
  </div>
  <section class="card panel">
+  <div class="section-head"><h2>افزودن مشتری تبلیغاتی</h2><span class="sub">ثبت در حساب فعال</span></div>
+  <form id="customerForm">
+   <div class="form-grid">
+    <div class="field"><label for="customerName">نام مشتری / شرکت *</label><input id="customerName" maxlength="120" required></div>
+    <div class="field"><label for="contactName">نام مسئول تماس</label><input id="contactName" maxlength="120"></div>
+    <div class="field"><label for="customerEmail">ایمیل</label><input id="customerEmail" type="email" maxlength="254"></div>
+    <div class="field"><label for="customerPhone">تلفن</label><input id="customerPhone" type="tel" maxlength="32"></div>
+   </div>
+   <div class="actions"><button type="submit">ثبت مشتری</button></div>
+  </form>
+ </section>
+ <section class="card panel">
+  <div class="section-head"><h2>ثبت قرارداد تبلیغاتی</h2><span class="sub">قرارداد جدید ابتدا پیش‌نویس می‌شود</span></div>
+  <form id="contractForm">
+   <div class="form-grid">
+    <div class="field"><label for="contractCustomer">مشتری *</label><select id="contractCustomer" required><option value="">ابتدا مشتری ثبت کنید</option></select></div>
+    <div class="field"><label for="contractCode">کد قرارداد *</label><input id="contractCode" maxlength="40" required></div>
+    <div class="field"><label for="contractStart">تاریخ شروع *</label><input id="contractStart" type="date" required></div>
+    <div class="field"><label for="contractEnd">تاریخ پایان *</label><input id="contractEnd" type="date" required></div>
+    <div class="field"><label for="contractPrice">مبلغ قرارداد (ریال)</label><input id="contractPrice" type="number" min="0" step="1" value="0"></div>
+    <div class="field"><label for="renewalDays">مدت تمدید (روز)</label><input id="renewalDays" type="number" min="1" max="3660" step="1" value="30"></div>
+   </div>
+   <div class="actions"><label><input id="autoRenew" type="checkbox" checked> تمدید خودکار قرارداد</label><button type="submit">ثبت قرارداد به‌صورت پیش‌نویس</button></div>
+  </form>
+  <div class="note">ثبت قرارداد به معنی تأیید یا انتشار تبلیغ نیست. انتشار هر کمپین همچنان فقط با اقدام دستی مدیر انجام خواهد شد.</div>
+ </section>
+ <section class="card panel">
   <div class="section-head"><h2>فهرست مشتریان</h2><span class="sub" id="customerCount"></span></div>
   <div class="table-wrap"><table><thead><tr><th>نام مشتری</th><th>مسئول تماس</th><th>ایمیل</th><th>تلفن</th><th>وضعیت</th></tr></thead><tbody id="customersBody"></tbody></table></div>
  </section>
@@ -83,13 +110,14 @@ function showStatus(id,msg,type=""){const el=$(id);el.textContent=msg;el.classNa
 function setConfigFields(c){if(!c)return;$("projectId").value=c.projectId||"";$("apiKey").value=c.apiKey||"";$("authDomain").value=c.authDomain||"";$("appId").value=c.appId||""}
 function initFirebase(c){if(!c?.projectId||!c?.apiKey||!c?.authDomain||!c?.appId)throw new Error("firebase_config_incomplete");if(auth)return;app=initializeApp(c);auth=getAuth(app);onAuthStateChanged(auth,user=>{currentUser=user;$("signOut").classList.toggle("hidden",!user);$("loginCard").classList.toggle("hidden",!!user);if(user){$("who").textContent=user.email||user.uid;$("dashboard").classList.remove("hidden");loadAccounts().catch(e=>showStatus("dataStatus",friendly(e),"error"))}else{$("dashboard").classList.add("hidden");accounts=[]}})}
 function friendly(e){const map={auth_not_configured:"تنظیم FIREBASE_PROJECT_ID در Worker انجام نشده است.",authentication_required:"برای ادامه وارد شوید.",account_context_required:"حسابی برای این کار انتخاب نشده است.",account_access_denied:"به این حساب دسترسی ندارید.",ads_manager_role_required:"نقش حساب باید owner یا admin باشد.",network_error:"ارتباط با سرور برقرار نشد.","auth/unauthorized-domain":"دامنه این سایت در Firebase مجاز نشده است.","auth/popup-blocked":"پنجره ورود مسدود شده؛ اجازه Popup بدهید."};return map[e?.code]||map[e?.message]||e?.message||"خطای نامشخص"}
-async function api(path){if(!currentUser)throw new Error("authentication_required");const token=await currentUser.getIdToken();const headers={Authorization:"Bearer "+token,"Accept":"application/json"};if(activeAccount)headers["X-SAHROUD-ACCOUNT"]=activeAccount;const r=await fetch(API+path,{headers,cache:"no-store",credentials:"omit"});const data=await r.json().catch(()=>({}));if(!r.ok){const err=new Error(data.error||"api_error");err.code=data.error;err.status=r.status;throw err}return data}
+async function api(path,options={}){if(!currentUser)throw new Error("authentication_required");const token=await currentUser.getIdToken();const headers={Authorization:"Bearer "+token,"Accept":"application/json"};if(options.body!==undefined)headers["Content-Type"]="application/json";if(activeAccount)headers["X-SAHROUD-ACCOUNT"]=activeAccount;const r=await fetch(API+path,{method:options.method||"GET",headers,body:options.body===undefined?undefined:JSON.stringify(options.body),cache:"no-store",credentials:"omit"});const data=await r.json().catch(()=>({}));if(!r.ok){const err=new Error(data.error||"api_error");err.code=data.error;err.status=r.status;throw err}return data}
 async function loadAccounts(){const data=await api("/v1/me/accounts");accounts=(data.accounts||[]).filter(a=>["owner","admin"].includes(a.role));const sel=$("accountSelect");sel.replaceChildren();for(const a of accounts){const o=document.createElement("option");o.value=a.id;o.textContent=a.name+" — "+a.role;sel.append(o)}if(!accounts.length){activeAccount="";$("dashboard").classList.remove("hidden");$("statCustomers").textContent="—";$("statContracts").textContent="—";$("statReview").textContent="—";$("statPublished").textContent="—";showStatus("dataStatus","هیچ حسابی با نقش مدیر یا مالک برای مدیریت تبلیغات ندارید. دسترسی باید توسط مدیر حساب اعطا شود.","warn");return}activeAccount=accounts.some(a=>a.id===activeAccount)?activeAccount:accounts[0].id;sel.value=activeAccount;await loadDashboard()}
 function fmtDate(v){if(!v)return"—";const d=new Date(v);return Number.isNaN(d.getTime())?v:new Intl.DateTimeFormat("fa-IR",{dateStyle:"medium"}).format(d)}
 function cell(v){const td=document.createElement("td");td.textContent=v??"—";return td}
 function row(tbody,values){const tr=document.createElement("tr");values.forEach(v=>tr.append(cell(v)));tbody.append(tr)}
 async function loadDashboard(){showStatus("dataStatus","در حال دریافت اطلاعات...");const [overview,customers,contracts]=await Promise.all([api("/v1/ads/overview"),api("/v1/ads/customers"),api("/v1/ads/contracts")]);const o=overview.overview||{};$("statCustomers").textContent=o.customers??0;$("statContracts").textContent=o.active_contracts??0;$("statReview").textContent=o.pending_review??0;$("statPublished").textContent=o.published_campaigns??0;
-const cb=$("customersBody");cb.replaceChildren();(customers.customers||[]).forEach(c=>row(cb,[c.display_name,c.contact_name,c.email,c.phone,c.status]));if(!customers.count)row(cb,["هنوز مشتری ثبت نشده","","","",""]);$("customerCount").textContent=(customers.count||0)+" مورد";
+const customerRows=customers.customers||[];const customerSelect=$("contractCustomer");const selectedCustomer=customerSelect.value;customerSelect.replaceChildren();if(!customerRows.length){const empty=document.createElement("option");empty.value="";empty.textContent="ابتدا مشتری ثبت کنید";customerSelect.append(empty)}else{for(const c of customerRows){const option=document.createElement("option");option.value=c.id;option.textContent=c.display_name;customerSelect.append(option)}if(customerRows.some(c=>c.id===selectedCustomer))customerSelect.value=selectedCustomer}
+const cb=$("customersBody");cb.replaceChildren();customerRows.forEach(c=>row(cb,[c.display_name,c.contact_name,c.email,c.phone,c.status]));if(!customers.count)row(cb,["هنوز مشتری ثبت نشده","","","",""]);$("customerCount").textContent=(customers.count||0)+" مورد";
 const kb=$("contractsBody");kb.replaceChildren();(contracts.contracts||[]).forEach(c=>row(kb,[c.contract_code,c.customer_name,fmtDate(c.starts_at),fmtDate(c.ends_at),c.auto_renew_enabled?"فعال":"غیرفعال",c.status]));if(!contracts.count)row(kb,["هنوز قراردادی ثبت نشده","","","","",""]);$("contractCount").textContent=(contracts.count||0)+" مورد";showStatus("dataStatus","اطلاعات با موفقیت از API مرکزی دریافت شد.","")}
 $("saveConfig").addEventListener("click",()=>{const c=config();if(!c.projectId||!c.apiKey||!c.authDomain||!c.appId){showStatus("loginStatus","همه فیلدهای Firebase باید تکمیل شوند.","error");return}localStorage.setItem("sahroud_ads_firebase_config",JSON.stringify(c));try{initFirebase(c);showStatus("loginStatus","تنظیمات ذخیره شد؛ اکنون ورود با Google را انتخاب کنید.")}catch(e){showStatus("loginStatus",friendly(e),"error")}});
 $("resetConfig").addEventListener("click",()=>{localStorage.removeItem("sahroud_ads_firebase_config");location.reload()});
@@ -97,6 +125,8 @@ $("signIn").addEventListener("click",async()=>{try{if(!auth)initFirebase(stored(
 $("signOut").addEventListener("click",async()=>{if(auth)await signOut(auth);currentUser=null;$("dashboard").classList.add("hidden");$("loginCard").classList.remove("hidden")});
 $("accountSelect").addEventListener("change",async e=>{activeAccount=e.target.value;try{await loadDashboard()}catch(err){showStatus("dataStatus",friendly(err),"error")}});
 $("refresh").addEventListener("click",async()=>{try{await loadDashboard()}catch(e){showStatus("dataStatus",friendly(e),"error")}});
+$("customerForm").addEventListener("submit",async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{await api("/v1/ads/customers",{method:"POST",body:{display_name:$("customerName").value,contact_name:$("contactName").value,email:$("customerEmail").value,phone:$("customerPhone").value}});$("customerForm").reset();showStatus("dataStatus","مشتری با موفقیت ثبت شد.");await loadDashboard()}catch(err){showStatus("dataStatus",friendly(err),"error")}finally{button.disabled=false}});
+$("contractForm").addEventListener("submit",async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{await api("/v1/ads/contracts",{method:"POST",body:{customer_id:$("contractCustomer").value,contract_code:$("contractCode").value,starts_at:$("contractStart").value,ends_at:$("contractEnd").value,price_minor:Number($("contractPrice").value||0),renewal_period_days:Number($("renewalDays").value||30),auto_renew_enabled:$("autoRenew").checked}});$("contractForm").reset();$("autoRenew").checked=true;$("renewalDays").value="30";showStatus("dataStatus","قرارداد به‌صورت پیش‌نویس ثبت شد؛ هنوز منتشر نشده است.");await loadDashboard()}catch(err){showStatus("dataStatus",friendly(err),"error")}finally{button.disabled=false}});
 const c=stored();if(c){setConfigFields(c);try{initFirebase(c)}catch(e){showStatus("loginStatus",friendly(e),"error")}}
 </script>
 </body>
