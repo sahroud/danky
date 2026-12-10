@@ -1,11 +1,12 @@
--- SAHROUD CENTRAL migration 0003: advertising manager.
--- Metadata only: creative binaries live in the existing Cloudflare R2 account/bucket.
+-- SAHROUD CENTRAL migration 0005: advertising manager.
+-- Metadata only: creative binaries require an explicitly configured and verified R2 bucket binding.
+-- No R2 binding is currently configured; creative upload and public delivery remain disabled.
 -- Publication is always manual; contract renewal is automatic when enabled.
 PRAGMA foreign_keys = ON;
 
 CREATE TABLE IF NOT EXISTS ad_customers (
   id TEXT PRIMARY KEY,
-  account_id TEXT REFERENCES accounts(id),
+  account_id TEXT NOT NULL REFERENCES accounts(id),
   display_name TEXT NOT NULL,
   contact_name TEXT,
   email TEXT,
@@ -110,10 +111,16 @@ CREATE TABLE IF NOT EXISTS ad_audit_events (
   created_at TEXT NOT NULL
 );
 
+CREATE INDEX IF NOT EXISTS idx_ad_customers_account_created
+  ON ad_customers(account_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_ad_contracts_customer_end
+  ON ad_contracts(customer_id, ends_at DESC);
 CREATE INDEX IF NOT EXISTS idx_ad_contracts_renewal
   ON ad_contracts(status, auto_renew_enabled, ends_at);
 CREATE INDEX IF NOT EXISTS idx_ad_creatives_customer
   ON ad_creatives(customer_id, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_ad_campaigns_contract
+  ON ad_campaigns(contract_id, status, starts_at, ends_at);
 CREATE INDEX IF NOT EXISTS idx_ad_campaigns_status_dates
   ON ad_campaigns(status, starts_at, ends_at);
 CREATE INDEX IF NOT EXISTS idx_ad_targets_product_placement

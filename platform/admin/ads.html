@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#087f5b">
+<meta name="description" content="پنل مدیریت تبلیغات SAHROUD">
+<title>SAHROUD Ad Manager</title>
+<style>
+:root{color-scheme:light;--green:#087f5b;--green2:#10a875;--ink:#15352c;--muted:#6d827a;--bg:#f3f8f5;--card:#fff;--line:#dce9e1;--soft:#e9f5ee;--warn:#fff5df;--danger:#a33b32}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(180deg,#e9f6ef 0,#f6faf7 240px,var(--bg) 100%);font-family:Tahoma,Arial,sans-serif;color:var(--ink)}
+main{max-width:1120px;margin:auto;padding:20px 14px 42px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 4px 22px}
+.brand{display:flex;align-items:center;gap:12px}.logo{width:48px;height:48px;border-radius:16px;background:linear-gradient(145deg,#0b8d65,#56c69c);display:grid;place-items:center;color:white;font-size:23px;font-weight:bold;box-shadow:0 8px 20px #087f5b30}
+h1{font-size:21px;margin:0 0 5px}.sub{font-size:12px;color:var(--muted)}
+button,input,select{font:inherit}button{border:0;border-radius:12px;padding:11px 15px;background:var(--green);color:white;font-weight:bold;cursor:pointer}button.secondary{background:#e8f3ec;color:var(--green);border:1px solid #cfe5d7}button:disabled{opacity:.5;cursor:not-allowed}.review-action{padding:7px 10px;margin:2px;font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0}.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:17px;box-shadow:0 5px 18px #16432b08;min-width:0}.stat small{color:var(--muted);font-size:12px}.stat strong{display:block;font-size:27px;margin-top:12px;color:var(--green);font-variant-numeric:tabular-nums}
+.section-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}.section-head h2{font-size:16px;margin:0}
+.panel{margin-top:14px}.hidden{display:none!important}.status{padding:10px 12px;border-radius:12px;background:var(--soft);color:var(--green);font-size:13px;line-height:1.8;margin:12px 0}.status.error{background:#fff0ee;color:var(--danger)}.status.warn{background:var(--warn);color:#795411}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.field label{display:block;font-size:12px;color:var(--muted);margin:0 0 6px}.field input,.field select{width:100%;border:1px solid var(--line);background:#fbfdfb;border-radius:11px;padding:12px;min-width:0;color:var(--ink)}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:560px;font-size:13px}th,td{text-align:right;padding:12px 10px;border-bottom:1px solid #edf2ee;white-space:nowrap}th{color:var(--muted);font-weight:normal;background:#fbfdfb}
+.empty{padding:20px;text-align:center;color:var(--muted);font-size:13px}.account-row{display:flex;gap:10px;align-items:end;flex-wrap:wrap}.account-row .field{flex:1;min-width:200px}
+.note{font-size:11px;color:var(--muted);line-height:1.9;margin-top:10px}.preview-img{display:block;max-width:100%;max-height:320px;object-fit:contain;border:1px solid var(--line);border-radius:14px;background:#f8fbf9;margin-top:12px}.preview-meta{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.8}
+@media(max-width:700px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.form-grid{grid-template-columns:1fr}.top{align-items:flex-start}h1{font-size:18px}.card{padding:14px}}
+</style>
+</head>
+<body>
+<main>
+<header class="top">
+ <div class="brand"><div class="logo">S</div><div><h1>SAHROUD Ad Manager</h1><div class="sub">پنل مدیریت تبلیغات و قراردادها</div></div></div>
+ <button id="signOut" class="secondary hidden" type="button">خروج</button>
+</header>
+<section class="card" id="configCard">
+ <div class="section-head"><h2>راه‌اندازی اتصال Firebase</h2><span class="sub">تنظیم یک‌باره</span></div>
+ <p class="sub">اطلاعات عمومی Web App پروژه Firebase را وارد کنید. این مقادیر رمز عبور یا کلید خصوصی نیستند؛ دامنه سایت را در Firebase Authorized domains و محدودیت API Key تنظیم کنید.</p>
+ <div class="form-grid">
+  <div class="field"><label for="projectId">Firebase Project ID</label><input id="projectId" autocomplete="off" placeholder="project-id"></div>
+  <div class="field"><label for="apiKey">Firebase Web API Key</label><input id="apiKey" autocomplete="off" placeholder="AIza..."></div>
+  <div class="field"><label for="authDomain">Auth Domain</label><input id="authDomain" autocomplete="off" placeholder="project-id.firebaseapp.com"></div>
+  <div class="field"><label for="appId">Firebase App ID</label><input id="appId" autocomplete="off" placeholder="1:...:web:..."></div>
+ </div>
+ <div class="actions"><button id="saveConfig" type="button">ذخیره تنظیمات روی همین دستگاه</button><button id="resetConfig" class="secondary" type="button">پاک‌کردن تنظیمات</button></div>
+ <div class="note">تنظیمات فقط در مرورگر همین دستگاه ذخیره می‌شود. هیچ Secret یا Service Account Key را اینجا وارد نکنید.</div>
+</section>
+<section class="card panel" id="loginCard">
+ <div class="section-head"><h2>ورود مدیر</h2></div>
+ <p class="sub">ورود با حساب Google از طریق Firebase Authentication انجام می‌شود.</p>
+ <button id="signIn" type="button">ورود با Google</button>
+ <div id="loginStatus" class="status warn">ابتدا تنظیمات Firebase را وارد و ذخیره کنید.</div>
+</section>
+<section class="card panel hidden" id="platformAccountsPanel">
+  <div class="section-head"><h2>مدیریت کل تبلیغات — حساب‌های فعال</h2><span class="sub" id="platformAccountCount"></span></div>
+  <div class="table-wrap"><table><thead><tr><th>حساب</th><th>نوع</th><th>مشتریان</th><th>قرارداد فعال</th><th>در انتظار بررسی</th><th>منتشرشده</th><th>وضعیت</th></tr></thead><tbody id="platformAccountsBody"></tbody></table></div>
+  <p class="note">این فهرست فقط شاخص‌های تبلیغاتی حساب‌ها را نشان می‌دهد؛ اطلاعات عملیاتی محصولات در دسترس این پنل نیست.</p>
+ </section>
+ <section id="dashboard" class="hidden">
+ <div class="card panel">
+  <div class="section-head"><h2>حساب فعال</h2><span id="who" class="sub"></span></div>
+  <div class="account-row"><div class="field"><label for="accountSelect">انتخاب حساب سازمانی/شخصی</label><select id="accountSelect"></select></div><button id="refresh" type="button">به‌روزرسانی</button></div>
+ </div>
+ <div class="grid">
+  <div class="card stat"><small>مشتریان</small><strong id="statCustomers">—</strong></div>
+  <div class="card stat"><small>قراردادهای فعال</small><strong id="statContracts">—</strong></div>
+  <div class="card stat"><small>در انتظار بررسی</small><strong id="statReview">—</strong></div>
+  <div class="card stat"><small>تبلیغات منتشرشده</small><strong id="statPublished">—</strong></div>
+ </div>
+ <section class="card panel">
+  <div class="section-head"><h2>افزودن مشتری تبلیغاتی</h2><span class="sub">ثبت در حساب فعال</span></div>
+  <form id="customerForm">
+   <div class="form-grid">
+    <div class="field"><label for="customerName">نام مشتری / شرکت *</label><input id="customerName" maxlength="120" required></div>
+    <div class="field"><label for="contactName">نام مسئول تماس</label><input id="contactName" maxlength="120"></div>
+    <div class="field"><label for="customerEmail">ایمیل</label><input id="customerEmail" type="email" maxlength="254"></div>
+    <div class="field"><label for="customerPhone">تلفن</label><input id="customerPhone" type="tel" maxlength="32"></div>
+   </div>
+   <div class="actions"><button type="submit">ثبت مشتری</button></div>
+  </form>
+ </section>
+ <section class="card panel">
+  <div class="section-head"><h2>ثبت قرارداد تبلیغاتی</h2><span class="sub">قرارداد جدید ابتدا پیش‌نویس می‌شود</span></div>
+  <form id="contractForm">
+   <div class="form-grid">
+    <div class="field"><label for="contractCustomer">مشتری *</label><select id="contractCustomer" required><option value="">ابتدا مشتری ثبت کنید</option></select></div>
+    <div class="field"><label for="contractCode">کد قرارداد *</label><input id="contractCode" maxlength="40" required></div>
+    <div class="field"><label for="contractStart">تاریخ شروع *</label><input id="contractStart" type="date" required></div>
+    <div class="field"><label for="contractEnd">تاریخ پایان *</label><input id="contractEnd" type="date" required></div>
+    <div class="field"><label for="contractPrice">مبلغ قرارداد (ریال)</label><input id="contractPrice" type="number" min="0" step="1" value="0"></div>
+    <div class="field"><label for="renewalDays">مدت تمدید (روز)</label><input id="renewalDays" type="number" min="1" max="3660" step="1" value="30"></div>
+   </div>
+   <div class="actions"><label><input id="autoRenew" type="checkbox" checked> درخواست تمدید خودکار قرارداد</label><button type="submit">ثبت قرارداد به‌صورت پیش‌نویس</button></div>
+  </form>
+  <div class="note">این گزینه فقط تنظیم درخواست تمدید خودکار را در قرارداد ذخیره می‌کند؛ زمان‌بند و اجرای واقعی تمدید خودکار هنوز راه‌اندازی نشده است. ثبت قرارداد به معنی تأیید یا انتشار تبلیغ نیست؛ انتشار هر کمپین فقط با اقدام دستی مدیر انجام خواهد شد.</div>
+ </section>
+ <section class="card panel">
+  <div class="section-head"><h2>فهرست مشتریان</h2><span class="sub" id="customerCount"></span></div>
+  <div class="table-wrap"><table><thead><tr><th>نام مشتری</th><th>مسئول تماس</th><th>ایمیل</th><th>تلفن</th><th>وضعیت</th></tr></thead><tbody id="customersBody"></tbody></table></div>
+ </section>
+ <section class="card panel">
+  <div class="section-head"><h2>قراردادهای تبلیغاتی</h2><span class="sub" id="contractCount"></span></div>
+  <div class="table-wrap"><table><thead><tr><th>کد قرارداد</th><th>مشتری</th><th>شروع</th><th>پایان</th><th>تنظیم تمدید</th><th>وضعیت</th></tr></thead><tbody id="contractsBody"></tbody></table></div>
+ </section>
+ <section class="card panel" id="localCreativePreview">
+  <div class="section-head"><h2>پیش‌نمایش محلی تصویر تبلیغ</h2><span class="sub">آزمایشی</span></div>
+  <div class="field"><label for="creativeFile">انتخاب تصویر از گوشی یا رایانه</label><input id="creativeFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></div>
+  <p class="note">این پیش‌نمایش فقط داخل همین مرورگر انجام می‌شود. فایل به سرور، GitHub یا فضای ابری ارسال و ذخیره نمی‌شود.</p>
+  <img id="creativePreview" class="preview-img hidden" alt="پیش‌نمایش تصویر تبلیغ">
+  <div id="creativePreviewMeta" class="preview-meta" aria-live="polite">هنوز تصویری انتخاب نشده است.</div>
+ </section>
+ <section class="card panel">
+  <div class="section-head"><h2>کارزارهای تبلیغاتی</h2><span class="sub" id="campaignCount"></span></div>
+  <p class="sub">این بخش فقط وضعیت کارزارها را نمایش می‌دهد؛ تأیید و انتشار دستی تا آماده‌شدن ذخیره‌سازی امن تصویر غیرفعال است.</p>
+  <div class="table-wrap"><table><thead><tr><th>نام کارزار</th><th>مشتری</th><th>قرارداد</th><th>تصویر</th><th>شروع</th><th>پایان</th><th>وضعیت</th><th>اقدام مدیریتی</th></tr></thead><tbody id="campaignsBody"></tbody></table></div>
+ </section>
+ <div id="dataStatus" class="status">اطلاعات از API مرکزی خوانده می‌شود.</div>
+ <div class="note">ثبت مشتری و ایجاد قرارداد پیش‌نویس فعال است. پیش‌نمایش تصویر فقط محلی است؛ بارگذاری امن، بررسی و تأیید کمپین و انتشار عمومی هنوز تکمیل نشده‌اند. قرارداد تازه تا زمان بررسی و اقدام جداگانه مدیر، پیش‌نویس باقی می‌ماند؛ انتشار تبلیغ همیشه دستی است.</div>
+</section>
+</main>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+
+const API="https://sahroud-central-api.sahroud.workers.dev";
+let localCreativePreviewUrl=null;
+const $=id=>document.getElementById(id);
+let app=null,auth=null,currentUser=null,accounts=[],activeAccount="",dashboardLoadId=0,isPlatformAdmin=false;
+const stored=()=>{try{return JSON.parse(localStorage.getItem("sahroud_ads_firebase_config")||"null")}catch{return null}};
+function config(){return {projectId:$("projectId").value.trim(),apiKey:$("apiKey").value.trim(),authDomain:$("authDomain").value.trim(),appId:$("appId").value.trim()}}
+function showStatus(id,msg,type=""){const el=$(id);el.textContent=msg;el.className="status "+type}
+function setConfigFields(c){if(!c)return;$("projectId").value=c.projectId||"";$("apiKey").value=c.apiKey||"";$("authDomain").value=c.authDomain||"";$("appId").value=c.appId||""}
+function initFirebase(c){if(!c?.projectId||!c?.apiKey||!c?.authDomain||!c?.appId)throw new Error("firebase_config_incomplete");if(auth)return;app=initializeApp(c);auth=getAuth(app);onAuthStateChanged(auth,user=>{currentUser=user;$("signOut").classList.toggle("hidden",!user);$("loginCard").classList.toggle("hidden",!!user);if(user){$("who").textContent=user.email||user.uid;$("dashboard").classList.remove("hidden");loadAccounts().catch(e=>showStatus("dataStatus",friendly(e),"error"))}else{clearDashboardData();activeAccount="";$("dashboard").classList.add("hidden");accounts=[]}})}
+function friendly(e){const map={invalid_json:"ساختار اطلاعات ارسالی معتبر نیست.",request_body_too_large:"حجم اطلاعات ارسالی بیش از حد مجاز است.",invalid_request_body:"اطلاعات ارسالی معتبر نیست.",invalid_display_name:"نام مشتری الزامی است و باید حداکثر ۱۲۰ نویسه باشد.",invalid_email:"نشانی ایمیل معتبر نیست.",invalid_phone:"شماره تلفن معتبر نیست.",customer_not_found_in_account:"مشتری انتخاب‌شده در حساب فعال یافت نشد.",contract_code_already_exists:"این کد قرارداد قبلاً استفاده شده است.",invalid_contract_code:"کد قرارداد باید ۲ تا ۴۰ نویسه معتبر داشته باشد.",invalid_starts_at:"تاریخ شروع معتبر نیست.",invalid_ends_at:"تاریخ پایان معتبر نیست.",contract_end_must_follow_start:"تاریخ پایان باید بعد از تاریخ شروع باشد.",invalid_price_minor:"مبلغ باید عدد صحیح و غیرمنفی باشد.",invalid_renewal_period_days:"مدت تمدید باید بین ۱ تا ۳۶۶۰ روز باشد.",invalid_auto_renew_enabled:"وضعیت تمدید خودکار معتبر نیست.",auth_not_configured:"تنظیم FIREBASE_PROJECT_ID در Worker انجام نشده است.",authentication_required:"برای ادامه وارد شوید.",account_context_required:"حسابی برای این کار انتخاب نشده است.",account_access_denied:"به این حساب دسترسی ندارید.",ads_manager_role_required:"نقش حساب باید owner یا admin باشد.",network_error:"ارتباط با سرور برقرار نشد.","auth/unauthorized-domain":"دامنه این سایت در Firebase مجاز نشده است.","auth/popup-blocked":"پنجره ورود مسدود شده؛ اجازه Popup بدهید."};return map[e?.code]||map[e?.message]||e?.message||"خطای نامشخص"}
+async function api(path,options={}){if(!currentUser)throw new Error("authentication_required");const requestAccount=activeAccount;const requestUser=currentUser;const token=await requestUser.getIdToken();const headers={Authorization:"Bearer "+token,"Accept":"application/json"};if(options.body!==undefined)headers["Content-Type"]="application/json";if(requestAccount)headers["X-SAHROUD-ACCOUNT"]=requestAccount;const r=await fetch(API+path,{method:options.method||"GET",headers,body:options.body===undefined?undefined:JSON.stringify(options.body),cache:"no-store",credentials:"omit"});const data=await r.json().catch(()=>({}));if(!r.ok){const err=new Error(data.error||"api_error");err.code=data.error;err.status=r.status;throw err}return data}
+async function loadAccounts(){
+ let data;
+ try{
+  data=await api("/v1/ads/platform/accounts");
+  isPlatformAdmin=true;
+  $("platformAccountsPanel").classList.remove("hidden");
+  const rows=data.accounts||[],body=$("platformAccountsBody");body.replaceChildren();
+  rows.forEach(a=>row(body,[a.name,a.type,a.customers,a.active_contracts,a.pending_review,a.published_campaigns,statusLabel(a.status)]));
+  if(!rows.length)row(body,["حساب فعالی ثبت نشده","","","","","",""]);
+  $("platformAccountCount").textContent=(data.count||0)+" حساب";
+  accounts=rows.map(a=>({id:a.id,name:a.name,role:"platform_admin"}));
+ }catch(e){
+  if(e.status!==403)throw e;
+  isPlatformAdmin=false;$("platformAccountsPanel").classList.add("hidden");
+  data=await api("/v1/me/accounts");
+  accounts=(data.accounts||[]).filter(a=>["owner","admin"].includes(a.role));
+ }
+ const sel=$("accountSelect");sel.replaceChildren();
+ for(const a of accounts){const o=document.createElement("option");o.value=a.id;o.textContent=a.name+" — "+(a.role==="platform_admin"?"مدیر کل تبلیغات":a.role);sel.append(o)}
+ if(!accounts.length){activeAccount="";$("dashboard").classList.remove("hidden");$("statCustomers").textContent="—";$("statContracts").textContent="—";$("statReview").textContent="—";$("statPublished").textContent="—";showStatus("dataStatus","هیچ حسابی با مجوز مدیریت تبلیغات برای این کاربر یافت نشد.","warn");return}
+ activeAccount=accounts.some(a=>a.id===activeAccount)?activeAccount:accounts[0].id;sel.value=activeAccount;await loadDashboard()
+}
+function fmtDate(v){if(!v)return"—";const d=new Date(v);return Number.isNaN(d.getTime())?v:new Intl.DateTimeFormat("fa-IR",{dateStyle:"medium"}).format(d)}
+function statusLabel(v){const labels={draft:"پیش‌نویس",pending:"در انتظار بررسی",pending_review:"در انتظار تأیید",approved:"تأییدشده",published:"منتشرشده",paused:"متوقف",rejected:"ردشده",expired:"منقضی‌شده",archived:"بایگانی‌شده",active:"فعال",inactive:"غیرفعال"};return labels[v]||v||"—"}
+function cell(v){const td=document.createElement("td");td.textContent=v??"—";return td}
+function row(tbody,values){const tr=document.createElement("tr");values.forEach(v=>tr.append(cell(v)));tbody.append(tr)}
+function setFormBusy(form,busy){if(form.dataset.busy==="true"&&!busy)return false;form.dataset.busy=busy?"true":"false";for(const control of form.querySelectorAll("button,input,select")){if(busy){control.dataset.wasDisabled=control.disabled?"1":"0";control.disabled=true}else{control.disabled=control.dataset.wasDisabled==="1";delete control.dataset.wasDisabled}}return true}
+function clearDashboardData(){dashboardLoadId++;for(const id of ["statCustomers","statContracts","statReview","statPublished","customerCount","contractCount","campaignCount"])$(id).textContent="—";for(const id of ["customersBody","contractsBody","campaignsBody"])$(id).replaceChildren();$("contractCustomer").replaceChildren();}
+async function loadDashboard(){const requestId=++dashboardLoadId;const requestAccount=activeAccount;showStatus("dataStatus","در حال دریافت اطلاعات...");try{const [overview,customers,contracts,campaigns]=await Promise.all([api("/v1/ads/overview"),api("/v1/ads/customers"),api("/v1/ads/contracts"),api("/v1/ads/campaigns")]);if(requestId!==dashboardLoadId||requestAccount!==activeAccount)return;const o=overview.overview||{};$("statCustomers").textContent=o.customers??0;$("statContracts").textContent=o.active_contracts??0;$("statReview").textContent=o.pending_review??0;$("statPublished").textContent=o.published_campaigns??0;
+const customerRows=customers.customers||[];const customerSelect=$("contractCustomer");const selectedCustomer=customerSelect.value;customerSelect.replaceChildren();if(!customerRows.length){const empty=document.createElement("option");empty.value="";empty.textContent="ابتدا مشتری ثبت کنید";customerSelect.append(empty)}else{for(const c of customerRows){const option=document.createElement("option");option.value=c.id;option.textContent=c.display_name;customerSelect.append(option)}if(customerRows.some(c=>c.id===selectedCustomer))customerSelect.value=selectedCustomer}
+const cb=$("customersBody");cb.replaceChildren();customerRows.forEach(c=>row(cb,[c.display_name,c.contact_name,c.email,c.phone,c.status]));if(!customers.count)row(cb,["هنوز مشتری ثبت نشده","","","",""]);$("customerCount").textContent=(customers.count||0)+" مورد";
+const kb=$("contractsBody");kb.replaceChildren();(contracts.contracts||[]).forEach(c=>row(kb,[c.contract_code,c.customer_name,fmtDate(c.starts_at),fmtDate(c.ends_at),c.auto_renew_enabled?"درخواست‌شده":"خاموش",c.status]));if(!contracts.count)row(kb,["هنوز قراردادی ثبت نشده","","","","",""]);$("contractCount").textContent=(contracts.count||0)+" مورد";const ab=$("campaignsBody");ab.replaceChildren();(campaigns.campaigns||[]).forEach(c=>{const tr=document.createElement("tr");[c.name,c.customer_name,c.contract_code,c.creative_title+" ("+statusLabel(c.creative_status)+")",fmtDate(c.starts_at),fmtDate(c.ends_at),statusLabel(c.status)].forEach(v=>tr.append(cell(v)));const action=document.createElement("td");if(c.status==="pending_review"){const approve=document.createElement("button");approve.type="button";approve.className="review-action";approve.dataset.action="approve";approve.dataset.campaignId=c.id;approve.textContent="تأیید";const reject=document.createElement("button");reject.type="button";reject.className="secondary review-action";reject.dataset.action="reject";reject.dataset.campaignId=c.id;reject.textContent="رد";action.append(approve,reject)}else if(c.status==="approved"){action.textContent="آماده انتشار دستی؛ هنوز منتشر نشده"}else{action.textContent="—"}tr.append(action);ab.append(tr)});if(!campaigns.count)row(ab,["هنوز کارزاری ثبت نشده","","","","","","",""]);$("campaignCount").textContent=(campaigns.count||0)+" مورد";showStatus("dataStatus","اطلاعات با موفقیت از API مرکزی دریافت شد.","")}catch(e){if(requestId===dashboardLoadId&&requestAccount===activeAccount)showStatus("dataStatus",friendly(e),"error")}}
+$("saveConfig").addEventListener("click",()=>{const c=config();if(!c.projectId||!c.apiKey||!c.authDomain||!c.appId){showStatus("loginStatus","همه فیلدهای Firebase باید تکمیل شوند.","error");return}localStorage.setItem("sahroud_ads_firebase_config",JSON.stringify(c));try{initFirebase(c);showStatus("loginStatus","تنظیمات ذخیره شد؛ اکنون ورود با Google را انتخاب کنید.")}catch(e){showStatus("loginStatus",friendly(e),"error")}});
+$("resetConfig").addEventListener("click",()=>{localStorage.removeItem("sahroud_ads_firebase_config");location.reload()});
+$("signIn").addEventListener("click",async()=>{try{if(!auth)initFirebase(stored());const result=await signInWithPopup(auth,new GoogleAuthProvider());currentUser=result.user;await result.user.getIdToken();const token=await result.user.getIdToken();const r=await fetch(API+"/v1/auth/session",{method:"POST",headers:{Authorization:"Bearer "+token,Accept:"application/json"}});const data=await r.json();if(!r.ok)throw Object.assign(new Error(data.error||"auth_error"),{code:data.error});$("loginCard").classList.add("hidden");$("dashboard").classList.remove("hidden");await loadAccounts()}catch(e){showStatus("loginStatus",friendly(e),"error")}});
+$("signOut").addEventListener("click",async()=>{if(auth)await signOut(auth);currentUser=null;activeAccount="";clearDashboardData();$("dashboard").classList.add("hidden");$("loginCard").classList.remove("hidden")});
+$("accountSelect").addEventListener("change",async e=>{activeAccount=e.target.value;clearDashboardData();try{await loadDashboard()}catch(err){clearDashboardData();showStatus("dataStatus",friendly(err),"error")}});
+$("refresh").addEventListener("click",async()=>{clearDashboardData();try{await loadDashboard()}catch(e){clearDashboardData();showStatus("dataStatus",friendly(e),"error")}});
+$("campaignsBody").addEventListener("click",async e=>{const button=e.target.closest("button[data-action][data-campaign-id]");if(!button||button.disabled)return;const action=button.dataset.action,campaignId=button.dataset.campaignId,reviewAccount=activeAccount;if(action==="approve"&&!window.confirm("آیا این کمپین تأیید شود؟ تأیید به معنی انتشار نیست."))return;let reason=null;if(action==="reject"){reason=window.prompt("دلیل رد کمپین را وارد کنید (اجباری):");if(reason===null)return;reason=reason.trim();if(!reason){showStatus("dataStatus","برای رد کمپین باید دلیل ثبت شود.","warn");return}}button.disabled=true;try{await api("/v1/ads/campaigns/"+campaignId+"/review",{method:"POST",body:{action,reason}});if(activeAccount===reviewAccount){showStatus("dataStatus",action==="approve"?"کمپین تأیید شد؛ انتشار آن همچنان نیازمند اقدام دستی جداگانه است.":"کمپین با ثبت دلیل رد شد.");await loadDashboard()}}catch(err){if(activeAccount===reviewAccount)showStatus("dataStatus",friendly(err),"error")}finally{button.disabled=false}});
+$("customerForm").addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget;if(!setFormBusy(form,true))return;const submittedAccount=activeAccount;try{await api("/v1/ads/customers",{method:"POST",body:{display_name:$("customerName").value,contact_name:$("contactName").value,email:$("customerEmail").value,phone:$("customerPhone").value}});$("customerForm").reset();if(activeAccount===submittedAccount){showStatus("dataStatus","مشتری با موفقیت ثبت شد.");await loadDashboard()}}catch(err){if(activeAccount===submittedAccount)showStatus("dataStatus",friendly(err),"error")}finally{setFormBusy(form,false)}});
+$("contractForm").addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget;if(!setFormBusy(form,true))return;const submittedAccount=activeAccount;try{await api("/v1/ads/contracts",{method:"POST",body:{customer_id:$("contractCustomer").value,contract_code:$("contractCode").value,starts_at:$("contractStart").value,ends_at:$("contractEnd").value,price_minor:Number($("contractPrice").value||0),renewal_period_days:Number($("renewalDays").value||30),auto_renew_enabled:$("autoRenew").checked}});$("contractForm").reset();$("autoRenew").checked=true;$("renewalDays").value="30";if(activeAccount===submittedAccount){showStatus("dataStatus","قرارداد به‌صورت پیش‌نویس ثبت شد؛ هنوز منتشر نشده است.");await loadDashboard()}}catch(err){if(activeAccount===submittedAccount)showStatus("dataStatus",friendly(err),"error")}finally{setFormBusy(form,false)}});
+$("creativeFile").addEventListener("change",e=>{
+ const file=e.target.files?.[0];
+ if(localCreativePreviewUrl){URL.revokeObjectURL(localCreativePreviewUrl);localCreativePreviewUrl=null}
+ $("creativePreview").removeAttribute("src");
+ $("creativePreview").classList.add("hidden");
+ if(!file){$("creativePreviewMeta").textContent="هنوز تصویری انتخاب نشده است.";return}
+ if(!["image/png","image/jpeg","image/webp","image/gif"].includes(file.type)){
+  $("creativePreviewMeta").textContent="فرمت تصویر پشتیبانی نمی‌شود.";
+  e.target.value="";
+  return;
+ }
+ if(file.size>10*1024*1024){
+  $("creativePreviewMeta").textContent="حجم تصویر باید حداکثر ۱۰ مگابایت باشد.";
+  e.target.value="";
+  return;
+ }
+ localCreativePreviewUrl=URL.createObjectURL(file);
+ $("creativePreview").src=localCreativePreviewUrl;
+ $("creativePreview").classList.remove("hidden");
+ $("creativePreviewMeta").textContent=file.name+" — "+(file.size/1024/1024).toFixed(2)+" مگابایت؛ فقط پیش‌نمایش محلی، بدون بارگذاری.";
+});
+window.addEventListener("beforeunload",()=>{if(localCreativePreviewUrl)URL.revokeObjectURL(localCreativePreviewUrl)});
+const c=stored();if(c){setConfigFields(c);try{initFirebase(c)}catch(e){showStatus("loginStatus",friendly(e),"error")}}
+</script>
+</body>
+</html>

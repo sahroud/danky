@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feat/sahroud-central-foundation
+      - feat/sahroud-ad-manager-ui
     paths:
       - "platform/**"
       - ".github/workflows/sahroud-central-ci.yml"
