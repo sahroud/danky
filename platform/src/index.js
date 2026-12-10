@@ -453,9 +453,7 @@ function validateContractInput(body) {
   };
 }
 
-async function createAdsCustomer(request, env) {
-  const actor = await requireAdsManager(request, env);
-  const input = validateCustomerInput(await readAdsJson(request));
+async function persistAdsCustomer(env, actor, input) {
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
   await env.CORE_DB.batch([
@@ -464,12 +462,10 @@ async function createAdsCustomer(request, env) {
     env.CORE_DB.prepare("INSERT INTO ad_audit_events (id, actor_principal_id, customer_id, event_type, outcome, metadata_json, created_at) VALUES (?, ?, ?, 'customer.created', 'success', ?, ?)")
       .bind(crypto.randomUUID(), actor.principalId, id, JSON.stringify({ account_id: actor.accountId }), now)
   ]);
-  return json({ customer: { id, ...input, status: "active", created_at: now, updated_at: now }, account_id: actor.accountId }, 201);
+  return { customer: { id, ...input, status: "active", created_at: now, updated_at: now }, account_id: actor.accountId };
 }
 
-async function createAdsContract(request, env) {
-  const actor = await requireAdsManager(request, env);
-  const input = validateContractInput(await readAdsJson(request));
+async function persistAdsContract(env, actor, input) {
   const customer = await env.CORE_DB.prepare(
     "SELECT id FROM ad_customers WHERE id = ? AND account_id = ? AND status = 'active' LIMIT 1"
   ).bind(input.customer_id, actor.accountId).first();
@@ -490,12 +486,26 @@ async function createAdsContract(request, env) {
         .bind(crypto.randomUUID(), actor.principalId, input.customer_id, id, JSON.stringify({ account_id: actor.accountId, initial_status: "draft" }), now)
     ]);
   } catch (error) {
-    if (/UNIQUE constraint failed: ad_contracts\.contract_code/i.test(String(error?.message || error))) {
+    if (/UNIQUE constraint failed: ad_contracts\\.contract_code/i.test(String(error?.message || error))) {
       throw Object.assign(new Error("contract_code_already_exists"), { status: 409 });
     }
     throw error;
   }
-  return json({ contract: { id, ...input, status: "draft", next_renewal_at: null, created_at: now, updated_at: now }, account_id: actor.accountId }, 201);
+  return { contract: { id, ...input, status: "draft", next_renewal_at: null, created_at: now, updated_at: now }, account_id: actor.accountId };
+}
+
+async function createAdsCustomer(request, env) {
+  const actor = await requireAdsManager(request, env);
+  const input = validateCustomerInput(await readAdsJson(request));
+  const result = await persistAdsCustomer(env, actor, input);
+  return json(result, 201);
+}
+
+async function createAdsContract(request, env) {
+  const actor = await requireAdsManager(request, env);
+  const input = validateContractInput(await readAdsJson(request));
+  const result = await persistAdsContract(env, actor, input);
+  return json(result, 201);
 }
 
 async function handle(request, env = {}) {
