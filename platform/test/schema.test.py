@@ -277,4 +277,36 @@ assert connection.execute(
     "SELECT status FROM ad_campaigns WHERE id = 'ad-ca7'"
 ).fetchone()[0] == "published"
 
+
+
+# UPDATE paths must enforce the same invariants as INSERT paths.
+try:
+    connection.execute(
+        "UPDATE ad_campaigns SET creative_id = 'ad-cr3' WHERE id = 'ad-ca1'"
+    )
+except sqlite3.IntegrityError:
+    pass
+else:
+    raise AssertionError("Campaign update accepted another customer's creative")
+
+try:
+    connection.execute(
+        "UPDATE ad_campaigns SET status = 'approved', approved_at = 'now' "
+        "WHERE id = 'ad-ca1'"
+    )
+except sqlite3.IntegrityError:
+    pass
+else:
+    raise AssertionError("Campaign update approved without approver identity")
+
+try:
+    connection.execute(
+        "UPDATE ad_campaigns SET status = 'published', approved_by = 'p1', "
+        "approved_at = 'now', published_at = 'now' WHERE id = 'ad-ca1'"
+    )
+except sqlite3.IntegrityError:
+    pass
+else:
+    raise AssertionError("Campaign update published without publisher identity")
+
 print("SAHROUD Central schema tests passed")
