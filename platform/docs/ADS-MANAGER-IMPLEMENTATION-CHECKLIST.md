@@ -41,8 +41,9 @@ This checklist tracks real implementation separately from design. An unchecked i
 - [x] Contract create API (customer must belong to selected account; date/price/renewal validation; draft-only creation; audit event).
 - [ ] Customer/contract update and cancellation.
 - [ ] Creative upload-intent and upload-completion verification (blocked on a legitimate storage binding/provider).
-- [ ] Campaign create/edit. [x] Draft-to-pending-review submission (account-scoped, owner/admin only).
-- [x] Separate approve/reject review action (approval does not publish; rejection requires a reason). [ ] Manual publish action remains blocked.
+- [ ] Campaign create/edit (blocked until a real creative storage path and metadata registration are implemented).
+- [x] Separate approve/reject review action (approval does not publish; rejection requires a reason).
+- [ ] Manual publish action remains blocked until creative storage and public delivery can be verified.
 - [x] Reject action with required reason and audit event. [ ] Pause/archive actions.
 - [ ] Public delivery endpoint with server-side eligibility filtering.
 - [x] Success audit events for customer, contract and campaign submit/review mutations. [ ] Denied-mutation audit coverage.
@@ -79,7 +80,7 @@ This checklist tracks real implementation separately from design. An unchecked i
 - [ ] Delivery tests for all/selected scope and date boundaries.
 - [ ] Renewal idempotency tests including repeated scheduled invocation.
 - [ ] Storage upload rejection tests for invalid type, excessive size and metadata mismatch.
-- [x] Latest confirmed GitHub Actions push run `48479781562` (run 384) and pull-request run `48479788219` (run 385) for commit `9fbaca71d306c7ec47d11e49acfefb45cd3c667d` both completed successfully. API/authentication tests and central D1 migration/constraint validation passed in both.
+- [x] Latest GitHub Actions push run `48562637087` (run 469) and pull-request run `48562647889` (run 470) for commit `23625a37714b5438a05c022fca58919eb052fe9f` both completed successfully; API/authentication tests and central D1 migration/constraint validation passed in both.
 - [x] UI regression tests verify stale tenant data is cleared on account switch, failed refresh and sign-out, and late responses from older account loads are ignored.
 - [x] UI regression tests verify customer/contract submit buttons are guarded against duplicate submissions and completion UI is scoped to the account that initiated the request.
 - [x] Firebase auth-state regression test verifies tenant dashboard data and the active account are cleared when the session ends; push run 48495979739 (423) and pull-request run 48495984464 (424) passed for commit `c9e861118f4ca611c0b4869be0ab83155320d622`.
@@ -91,9 +92,12 @@ This checklist tracks real implementation separately from design. An unchecked i
 - [ ] Smoke-test production health, authenticated admin API and public delivery.
 - [ ] Preserve rollback instructions and existing product routes.
 
-- [x] Campaign-integrity migration tests cover cross-customer creative rejection and require approver/publisher identity plus timestamps on insert and update; CI result for the latest test commit is pending.\n\n## Current release status
+- [x] Campaign-integrity migration tests cover cross-customer creative rejection and require approver/publisher identity plus timestamps on insert and update.
+- [x] Platform advertising operator grant tests cover active grant access and denial for ordinary members/revoked or absent grants; push and pull-request CI runs 469/470 passed for commit `23625a37714b5438a05c022fca58919eb052fe9f`.
 
-Not production-ready. Four account-scoped read endpoints, authenticated customer and draft-contract creation, and a Persian RTL dashboard with customer/contract forms are committed on `feat/sahroud-ad-manager-ui`. The UI guards against duplicate form submissions, ignores late responses from earlier account/dashboard loads, and clears tenant data when the Firebase session ends. The latest auth-state cleanup regression test passed both push and pull-request CI runs (423 and 424) for commit `c9e861118f4ca611c0b4869be0ab83155320d622`. Full authenticated D1 mutation integration tests and a real browser sign-in smoke test remain required. The dashboard still requires the existing Firebase Web App public configuration and a browser sign-in smoke test. No production Worker deployment or remote D1 migration was performed. Cloudflare R2 is not activated: the dashboard currently shows no R2 binding, and the subscription checkout requires billing details plus overage authorization. No fabricated billing details or workaround will be used. Customer/contract creation code is implemented in this branch but is not deployed to production; creative upload, campaign creation/lifecycle, scheduled renewal job, and public ad-delivery endpoint remain unimplemented. Do not treat this branch as production functionality.
+## Current release status
+
+Not production-ready. Four account-scoped read endpoints, authenticated customer and draft-contract creation, and a Persian RTL dashboard with customer/contract forms are committed on `feat/sahroud-ad-manager-ui`. The UI guards against duplicate form submissions, ignores late responses from earlier account/dashboard loads, and clears tenant data when the Firebase session ends. The latest push and pull-request CI runs (469 and 470) passed for commit `23625a37714b5438a05c022fca58919eb052fe9f`, including API/authentication tests and central D1 migration/constraint validation. Full authenticated D1 mutation integration tests and a real browser sign-in smoke test remain required. The dashboard still requires the existing Firebase Web App public configuration and a browser sign-in smoke test. No production Worker deployment or remote D1 migration was performed. Cloudflare R2 is not activated: the dashboard currently shows no R2 binding, and the subscription checkout requires billing details plus overage authorization. No fabricated billing details or workaround will be used. Customer/contract creation code is implemented in this branch but is not deployed to production; creative upload, campaign creation/lifecycle, scheduled renewal job, and public ad-delivery endpoint remain unimplemented. Do not treat this branch as production functionality.
 
 
 ### Platform advertising operator (migration 0008)
