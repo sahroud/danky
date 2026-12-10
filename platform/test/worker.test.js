@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { API_VERSION, resolveCentralIdentity, validateCustomerInput, validateContractInput, normalizeContractDate, readAdsJson, resolveAdsManagerAccount, persistAdsCustomer, persistAdsContract } from "../src/index.js";
+import worker, { API_VERSION, resolveCentralIdentity, validateCustomerInput, validateContractInput, normalizeContractDate, readAdsJson, resolveAdsManagerAccount, persistAdsCustomer, persistAdsContract, readAdsOverview, readAdsCustomers, readAdsContracts } from "../src/index.js";
 
 const request = (path, options = {}) =>
   new Request("https://central.example" + path, options);
@@ -583,4 +583,46 @@ test("customer and contract audit records share the D1 batch with their data wri
     /simulated D1 batch failure/
   );
   assert.equal(db.batches.length, 0);
+});
+
+
+function scopedReadDatabase({ firstRow = null, rows = [] } = {}) {
+  const calls = [];
+  return {
+    calls,
+    prepare(sql) {
+      let values = [];
+      return {
+        bind(...args) { values = args; calls.push({ sql, values }); return this; },
+        async first() { return firstRow; },
+        async all() { return { results: rows }; }
+      };
+    }
+  };
+}
+
+test("advertising overview read binds the selected account to every aggregate", async () => {
+  const accountId = "account-A";
+  const expected = { customers: 3, active_contracts: 2, pending_review: 1, published_campaigns: 4 };
+  const db = scopedReadDatabase({ firstRow: expected });
+  assert.deepEqual(await readAdsOverview({ CORE_DB: db }, accountId), expected);
+  assert.deepEqual(db.calls[0].values, [accountId, accountId, accountId, accountId]);
+  assert.equal((db.calls[0].sql.match(/account_id = \?/g) || []).length, 1);
+  assert.equal((db.calls[0].sql.match(/cu\.account_id = \?/g) || []).length, 3);
+});
+
+test("advertising customer and contract reads are constrained to the selected account", async () => {
+  const accountId = "account-B";
+  const customerRows = [{ id: "customer-B", display_name: "Customer B" }];
+  const contractRows = [{ id: "contract-B", customer_id: "customer-B" }];
+  const customerDb = scopedReadDatabase({ rows: customerRows });
+  const contractDb = scopedReadDatabase({ rows: contractRows });
+
+  assert.deepEqual(await readAdsCustomers({ CORE_DB: customerDb }, accountId), customerRows);
+  assert.deepEqual(await readAdsContracts({ CORE_DB: contractDb }, accountId), contractRows);
+
+  assert.deepEqual(customerDb.calls[0].values, [accountId]);
+  assert.match(customerDb.calls[0].sql, /FROM ad_customers WHERE account_id = \?/);
+  assert.deepEqual(contractDb.calls[0].values, [accountId]);
+  assert.match(contractDb.calls[0].sql, /JOIN ad_customers cu ON cu\.id = c\.customer_id WHERE cu\.account_id = \?/);
 });
