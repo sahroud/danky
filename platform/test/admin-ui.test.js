@@ -4,9 +4,9 @@ import { readFile } from "node:fs/promises";
 
 test("advertising admin page contains a syntactically valid browser module", async () => {
   const html = await readFile(new URL("../admin/ads.html", import.meta.url), "utf8");
-  const match = html.match(/<script type="module">([\\s\\S]*?)<\\/script>/i);
+  const match = html.match(/<script type="module">([\s\S]*?)<\/script>/i);
   assert.ok(match, "module script must exist");
-  const browserCode = match[1].replace(/^import .*?;\\s*$/gm, "");
+  const browserCode = match[1].replace(/^import .*?;\s*$/gm, "");
   assert.doesNotThrow(() => new Function(browserCode));
   assert.match(html, /SAHROUD Ad Manager/);
   assert.match(html, /X-SAHROUD-ACCOUNT/);
