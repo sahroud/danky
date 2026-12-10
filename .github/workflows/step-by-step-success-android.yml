@@ -682,7 +682,7 @@ jobs:
           grep -aR -q 'ir/sahroud/gambegam/MainActivity' "$DEX_DIR" || (echo "::error::Custom Kotlin MainActivity is not compiled into APK DEX files"; exit 1)
           echo "Verified native custom plugin classes and Kotlin launcher are present in the signed APK."
           BADGING="$("$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt" dump badging dist/Gam-be-Gam-ta-Movafaghiat-v1.8.0.apk)"
-          echo "$BADGING" | grep -F "package: name='ir.sahroud.gambegam' versionCode='38' versionName='1.8.0'"
+          echo "$BADGING" | grep -F "package: name='ir.sahroud.gambegam' versionCode='39' versionName='1.8.0'"
           unzip -p dist/Gam-be-Gam-ta-Movafaghiat-v1.8.0.apk assets/public/index.html > /tmp/gambegam-apk-index.html
           python - <<'PY'
           from pathlib import Path
@@ -716,7 +716,7 @@ jobs:
           tag_name: to-sahroud-step-by-step-to-success-v1.8.0
           name: To SAHROUD Step by Step to Success — Version 1.8.0
           body: |
-            نسخه ۱.۷.۹ بر پایه فایل HTML هم‌نسخه و با شناسه بسته و کلید امضای ثابت SAHROUD ساخته شده است. فایل HTML دقیق همین انتشار نیز همراه APK ارائه شده است.
+            نسخه ۱.۸.۰ بر پایه فایل HTML هم‌نسخه و با شناسه بسته و کلید امضای ثابت SAHROUD ساخته شده است. فایل HTML دقیق همین انتشار نیز همراه APK ارائه شده است.
             قبل از انتشار عمومی، نصب به‌روزرسانی روی نسخه قبلی و عملکرد اعلان‌ها باید روی دستگاه واقعی آزمایش شود.
           files: |
             step-by-step-success-preview/android/android/dist/Gam-be-Gam-ta-Movafaghiat-v1.8.0.apk
