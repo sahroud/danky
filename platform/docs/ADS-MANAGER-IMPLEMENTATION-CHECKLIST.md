@@ -66,7 +66,7 @@ This checklist tracks real implementation separately from design. An unchecked i
 - [ ] Renewal idempotency tests including repeated scheduled invocation.
 - [ ] R2 upload rejection tests.
 - [x] GitHub Actions run `48478879854` (run 368) on commit `96bb32c8575208ffdc33e11b8cbfc91c1ba75e49` completed successfully: 62 tests passed, 0 failed; central D1 migration/schema validation passed.
-- [x] UI regression test verifies stale tenant data is cleared on account switch, failed refresh and sign-out.
+- [x] UI regression tests verify stale tenant data is cleared on account switch, failed refresh and sign-out, and late responses from older account loads are ignored.
 - [ ] Browser end-to-end test of the dashboard with a real Firebase Web App config.
 - [ ] Verify D1 migration ledger before any production migration.
 - [ ] Deploy Worker and static UI only after tests pass.
