@@ -8,8 +8,8 @@ This checklist tracks real implementation separately from design. An unchecked i
 - [x] Existing Firebase bearer-token verification and central identity resolution are available in `src/index.js`.
 - [x] Existing advertising schema is in `migrations/0005_ads_manager.sql`.
 - [x] Existing central product registry is in `migrations/0001_core.sql`.
-- [x] API currently exposes catalog/auth/me routes only; advertising routes are not present.
-- [x] Existing admin page is a product launcher, not an advertising management UI.
+- [x] API includes account-scoped advertising overview, customer and contract read routes, plus authenticated customer and draft-contract creation routes.
+- [x] Existing admin launcher remains intact; a separate Persian RTL advertising dashboard is available at `admin/ads.html`.
 - [x] Existing Wrangler configuration does not declare an R2 bucket binding.
 
 ## Implementation — do not mark complete until tested
@@ -17,10 +17,10 @@ This checklist tracks real implementation separately from design. An unchecked i
 ### Security and tenant boundaries
 - [ ] Define the platform-operator permission model; do not assume account owner is a platform-wide admin.
 - [ ] Scope every customer, contract, creative, campaign and audit query to an authorized account or explicit platform-operator grant.
-- [x] Reject missing/invalid tokens through the existing Firebase verifier; require active principal, active membership and `owner`/`admin` role on the new read endpoints.
+- [x] Reject missing/invalid tokens through the existing Firebase verifier; require active principal, active membership and `owner`/`admin` role on advertising read and create endpoints.
 - [x] Require explicit `X-SAHROUD-ACCOUNT` and verify membership in that exact account; never trust the header without a D1 membership check.
-- [ ] Validate every referenced customer/contract/creative/product relationship server-side.
-- [ ] Add rate limits and request-body limits to upload and write endpoints.
+- [x] Validate customer ownership by selected account before contract creation; creative/product relationship validation remains pending.
+- [x] Apply bounded JSON request-body parsing to customer and contract create endpoints; rate limits and upload limits remain pending.
 
 ### API
 - [x] Read-only customer list endpoint: `GET /v1/ads/customers` (account-scoped).
@@ -64,7 +64,7 @@ This checklist tracks real implementation separately from design. An unchecked i
 - [ ] Delivery tests for all/selected scope and date boundaries.
 - [ ] Renewal idempotency tests including repeated scheduled invocation.
 - [ ] R2 upload rejection tests.
-- [x] Run API/auth tests and D1 schema validation in GitHub Actions on this branch (54 tests passed; schema validation passed on commit `ac467566d144e450abd75eef238d24b6c4e4be85` (earlier baseline; new D1 persistence tests are pending CI).).
+- [x] GitHub Actions run `48476364212` on head commit `4016035f93788bcab30d5594811d78fa12857892` completed successfully; API/auth test step and central D1 migration/schema validation both passed. The preceding code-bearing commit `ef5ad939bdf7408a92d32621eb990186f55c332f` reported 59 tests passed.
 - [ ] Browser end-to-end test of the dashboard with a real Firebase Web App config.
 - [ ] Verify D1 migration ledger before any production migration.
 - [ ] Deploy Worker and static UI only after tests pass.
@@ -73,4 +73,4 @@ This checklist tracks real implementation separately from design. An unchecked i
 
 ## Current release status
 
-Not production-ready. Three account-scoped read endpoints and a read-only Persian dashboard are committed on `feat/sahroud-ad-manager-ui`. Account-scoped customer and draft-contract creation APIs and Persian dashboard forms have been added with validation and audit events. The dashboard now accurately distinguishes enabled customer/contract creation from unfinished creative upload and campaign publishing. Additional D1 persistence tests have been added; the latest CI run is pending. The migration now makes `ad_customers.account_id` mandatory and adds an account/time index. Full authenticated D1 mutation integration tests and a real browser sign-in smoke test remain required. The dashboard still requires the existing Firebase Web App public configuration and a browser sign-in smoke test. No production Worker deployment or remote D1 migration was performed. Customer/contract writes, R2 binding, scheduled renewal job, and public ad-delivery endpoint remain unimplemented. Do not treat this branch as production functionality.
+Not production-ready. Three account-scoped read endpoints and a read-only Persian dashboard are committed on `feat/sahroud-ad-manager-ui`. Account-scoped customer and draft-contract creation APIs and Persian dashboard forms have been added with validation and audit events. The dashboard now accurately distinguishes enabled customer/contract creation from unfinished creative upload and campaign publishing. The latest push CI for head `4016035f93788bcab30d5594811d78fa12857892` completed successfully (run `48476364212`); the code-bearing commit's test output was 59 passed, 0 failed, with migration/schema validation successful. The migration now makes `ad_customers.account_id` mandatory and adds an account/time index. Full authenticated D1 mutation integration tests and a real browser sign-in smoke test remain required. The dashboard still requires the existing Firebase Web App public configuration and a browser sign-in smoke test. No production Worker deployment or remote D1 migration was performed. Customer/contract creation code is implemented in this branch but is not deployed to production; R2 binding, creative upload, campaign lifecycle, scheduled renewal job, and public ad-delivery endpoint remain unimplemented. Do not treat this branch as production functionality.
