@@ -61,7 +61,7 @@ This checklist tracks real implementation separately from design. An unchecked i
 - [ ] Delivery tests for all/selected scope and date boundaries.
 - [ ] Renewal idempotency tests including repeated scheduled invocation.
 - [ ] R2 upload rejection tests.
-- [x] Run API/auth tests and D1 schema validation in GitHub Actions on this branch (43 tests passed; schema validation passed).
+- [x] Run API/auth tests and D1 schema validation in GitHub Actions on this branch (51 tests passed; schema validation passed on commit `b8ce4822b4efe67511ea1d2afdd81966eeae7820`).
 - [ ] Browser end-to-end test of the dashboard with a real Firebase Web App config.
 - [ ] Verify D1 migration ledger before any production migration.
 - [ ] Deploy Worker and static UI only after tests pass.
@@ -70,4 +70,4 @@ This checklist tracks real implementation separately from design. An unchecked i
 
 ## Current release status
 
-Not production-ready. Three account-scoped read endpoints and a read-only Persian dashboard are committed on `feat/sahroud-ad-manager-ui`. Account-scoped customer and draft-contract creation APIs have now been added with validation and audit events; their CI run is pending and authenticated D1 mutation integration tests remain required. The dashboard still requires the existing Firebase Web App public configuration and a browser sign-in smoke test. No production Worker deployment or remote D1 migration was performed. Customer/contract writes, R2 binding, scheduled renewal job, and public ad-delivery endpoint remain unimplemented. Do not treat this branch as production functionality.
+Not production-ready. Three account-scoped read endpoints and a read-only Persian dashboard are committed on `feat/sahroud-ad-manager-ui`. Account-scoped customer and draft-contract creation APIs and Persian dashboard forms have now been added with validation and audit events. GitHub Actions passed 51 tests and central D1 schema validation on commit `b8ce4822b4efe67511ea1d2afdd81966eeae7820`; authenticated D1 mutation integration tests and a real browser sign-in smoke test remain required. The dashboard still requires the existing Firebase Web App public configuration and a browser sign-in smoke test. No production Worker deployment or remote D1 migration was performed. Customer/contract writes, R2 binding, scheduled renewal job, and public ad-delivery endpoint remain unimplemented. Do not treat this branch as production functionality.
