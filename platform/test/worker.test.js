@@ -521,7 +521,8 @@ test("customer persistence writes account-scoped customer and success audit atom
   assert.equal(db.batches[0][0].values[1], "account-1");
   assert.match(db.batches[0][1].sql, /INSERT INTO ad_audit_events/);
   assert.equal(db.batches[0][1].values[1], "principal-1");
-  assert.equal(db.batches[0][1].values[3], "customer.created");
+  assert.match(db.batches[0][1].sql, /'customer\.created'/);
+  assert.equal(JSON.parse(db.batches[0][1].values[3]).account_id, "account-1");
 });
 
 test("contract persistence verifies customer account and records a draft plus audit atomically", async () => {
@@ -546,7 +547,8 @@ test("contract persistence verifies customer account and records a draft plus au
   assert.equal(db.batches[0][0].values[1], "customer-1");
   assert.match(db.batches[0][1].sql, /INSERT INTO ad_audit_events/);
   assert.equal(db.batches[0][1].values[1], "principal-1");
-  assert.equal(db.batches[0][1].values[4], "contract.created");
+  assert.match(db.batches[0][1].sql, /'contract\.created'/);
+  assert.equal(JSON.parse(db.batches[0][1].values[4]).initial_status, "draft");
 });
 
 test("contract persistence refuses a customer outside the selected account", async () => {
