@@ -18,8 +18,8 @@ This checklist tracks real implementation separately from design. An unchecked i
 
 - [x] Do not ask the user to enter fabricated billing details, borrow an address, or bypass provider eligibility/payment rules.
 - [x] Keep production creative upload and public ad delivery disabled until a legitimate storage option is available and tested.
-- [ ] For development/demo only, assess a manually committed static image asset in the existing GitHub repository and existing Pages deployment path; this is not customer upload, private storage, or automatic expiry.
-- [ ] Do not put GitHub tokens or write credentials in browser code or public files.
+- [x] Assessed the existing repository/Pages layout: it contains the central admin UI and product source folders, but no reusable customer-upload or managed-asset pipeline. A manually committed static image can serve only as an administrator-managed demo asset; it is public, requires a Git commit/deploy, has no customer upload workflow, and does not expire automatically.
+- [x] Do not put GitHub tokens or write credentials in browser code or public files.
 - [ ] Reassess storage only when an account-eligible provider and its quotas, terms, access method and billing conditions are known.
 
 ## Implementation — do not mark complete until tested
@@ -108,3 +108,5 @@ Not production-ready. Four account-scoped read endpoints, authenticated customer
 - This is authorization groundwork only: a platform-wide account directory, global review queue and UI controls remain future work.
 
 - [x] UI regression tests distinguish the stored auto-renew preference from actual scheduled renewal; the form and contract list no longer imply that a renewal scheduler is live.
+
+- [x] Repository inspection found no existing reusable customer media upload service; GitHub Pages/static assets are unsuitable as production customer upload storage. Keep customer upload and public delivery blocked pending a legitimate storage provider/binding.
