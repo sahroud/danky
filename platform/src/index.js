@@ -352,6 +352,26 @@ async function requireAdsManager(request, env) {
   const identity = await verifyFirebaseIdToken(bearerToken(request), env);
   return resolveAdsManagerAccount(env, identity, request.headers.get("X-SAHROUD-ACCOUNT"));
 }
+async function listAdsPlatformAccounts(request, env) {
+  const identity = await verifyFirebaseIdToken(bearerToken(request), env);
+  if (!env?.CORE_DB) throw Object.assign(new Error("core_database_not_configured"), { status: 503 });
+  const operator = await env.CORE_DB.prepare(
+    "SELECT p.id AS principal_id FROM account_identities ai JOIN principals p ON p.id = ai.principal_id JOIN ad_platform_admins pa ON pa.principal_id = p.id AND pa.status = 'active' WHERE ai.provider = 'firebase' AND ai.provider_subject = ? AND p.status = 'active' LIMIT 1"
+  ).bind(identity.subject).first();
+  if (!operator) throw Object.assign(new Error("ads_platform_admin_required"), { status: 403 });
+  const result = await env.CORE_DB.prepare(
+    "SELECT a.id AS account_id, a.account_type, a.display_name, a.status, a.created_at, (SELECT COUNT(*) FROM ad_customers cu WHERE cu.account_id = a.id) AS customers, (SELECT COUNT(*) FROM ad_contracts c JOIN ad_customers cu ON cu.id = c.customer_id WHERE cu.account_id = a.id AND c.status = 'active') AS active_contracts, (SELECT COUNT(*) FROM ad_campaigns ca JOIN ad_contracts c ON c.id = ca.contract_id JOIN ad_customers cu ON cu.id = c.customer_id WHERE cu.account_id = a.id AND ca.status = 'pending_review') AS pending_review, (SELECT COUNT(*) FROM ad_campaigns ca JOIN ad_contracts c ON c.id = ca.contract_id JOIN ad_customers cu ON cu.id = c.customer_id WHERE cu.account_id = a.id AND ca.status = 'published') AS published_campaigns FROM accounts a WHERE a.status = 'active' ORDER BY a.created_at DESC, a.id LIMIT 200"
+  ).all();
+  const accounts = (result?.results || []).map(row => ({
+    id: row.account_id, type: row.account_type, name: row.display_name,
+    status: row.status, customers: Number(row.customers || 0),
+    active_contracts: Number(row.active_contracts || 0),
+    pending_review: Number(row.pending_review || 0),
+    published_campaigns: Number(row.published_campaigns || 0)
+  }));
+  return json({ accounts, count: accounts.length, limit: 200, api_version: API_VERSION });
+}
+
 async function readAdsOverview(env, accountId) {
   const row = await env.CORE_DB.prepare("SELECT (SELECT COUNT(*) FROM ad_customers WHERE account_id = ?) AS customers, (SELECT COUNT(*) FROM ad_contracts c JOIN ad_customers cu ON cu.id = c.customer_id WHERE cu.account_id = ? AND c.status = 'active') AS active_contracts, (SELECT COUNT(*) FROM ad_campaigns ca JOIN ad_contracts c ON c.id = ca.contract_id JOIN ad_customers cu ON cu.id = c.customer_id WHERE cu.account_id = ? AND ca.status = 'pending_review') AS pending_review, (SELECT COUNT(*) FROM ad_campaigns ca JOIN ad_contracts c ON c.id = ca.contract_id JOIN ad_customers cu ON cu.id = c.customer_id WHERE cu.account_id = ? AND ca.status = 'published') AS published_campaigns").bind(accountId, accountId, accountId, accountId).first();
   return row || {};
@@ -642,7 +662,7 @@ async function handle(request, env = {}) {
     response = await listMyAccounts(request, env);
   } else if (request.method === "GET" && url.pathname === "/v1/me") {
     response = await currentUser(request, env);
-  } else if (request.method === "GET" && url.pathname === "/v1/ads/overview") {
+  } else if (request.method === "GET" && url.pathname === "/v1/ads/platform/accounts") {\n    response = await listAdsPlatformAccounts(request, env);\n  } else if (request.method === "GET" && url.pathname === "/v1/ads/overview") {
     response = await adsOverview(request, env);
   } else if (request.method === "GET" && url.pathname === "/v1/ads/customers") {
     response = await adsCustomers(request, env);
@@ -691,4 +711,4 @@ export default {
   }
 };
 
-export { handle, API_VERSION, databaseHealth, verifyFirebaseIdToken, resolveCentralIdentity, listMyAccounts, requireAdsManager, adsOverview, adsCustomers, adsContracts, readAdsOverview, readAdsCustomers, readAdsContracts, readAdsCampaigns, resolveAdsManagerAccount, readAdsJson, validateCustomerInput, validateContractInput, normalizeContractDate, persistAdsCustomer, persistAdsContract, validateCampaignReviewInput, persistCampaignSubmitForReview, persistCampaignReview };
+export { handle, API_VERSION, databaseHealth, verifyFirebaseIdToken, resolveCentralIdentity, listMyAccounts, listAdsPlatformAccounts, requireAdsManager, adsOverview, adsCustomers, adsContracts, readAdsOverview, readAdsCustomers, readAdsContracts, readAdsCampaigns, resolveAdsManagerAccount, readAdsJson, validateCustomerInput, validateContractInput, normalizeContractDate, persistAdsCustomer, persistAdsContract, validateCampaignReviewInput, persistCampaignSubmitForReview, persistCampaignReview };
