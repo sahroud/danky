@@ -66,3 +66,14 @@ test("advertising customer and contract forms block duplicate submissions and ig
   assert.match(html, /if\(activeAccount===submittedAccount\)\{showStatus\("dataStatus","قرارداد به‌صورت پیش‌نویس ثبت شد/);
   assert.match(html, /finally\{setFormBusy\(form,false\)\}/);
 });
+
+
+test("creative image preview is local-only, validates image type and size, and never uploads", async () => {
+  const html = await readFile(new URL("../admin/ads.html", import.meta.url), "utf8");
+  assert.match(html, /id="creativeFile" type="file" accept="image\/png,image\/jpeg,image\/webp,image\/gif"/);
+  assert.match(html, /file\.size>10\*1024\*1024/);
+  assert.match(html, /URL\.createObjectURL\(file\)/);
+  assert.match(html, /URL\.revokeObjectURL\(localCreativePreviewUrl\)/);
+  assert.match(html, /فقط پیش‌نمایش محلی، بدون بارگذاری/);
+  assert.doesNotMatch(html, /fetch\([^\n]*creative/i);
+});
