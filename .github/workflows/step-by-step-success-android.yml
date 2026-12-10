@@ -82,6 +82,7 @@ jobs:
               "document.getElementById('footerVersion').textContent=APP_VERSION_LABEL;",
               "نسخه ۱.۸.۰",
               "initializeDay(today());header();timeline();render();tick();",
+              "window.addEventListener('sahroud:wake-notification-stop'",
           ]
           for marker in required:
               if marker not in source:
