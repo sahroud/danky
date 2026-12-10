@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { API_VERSION, resolveCentralIdentity, validateCustomerInput, validateContractInput, normalizeContractDate, readAdsJson, resolveAdsManagerAccount, persistAdsCustomer, persistAdsContract, readAdsOverview, readAdsCustomers, readAdsContracts, readAdsCampaigns } from "../src/index.js";
+import worker, { API_VERSION, resolveCentralIdentity, validateCustomerInput, validateContractInput, normalizeContractDate, readAdsJson, resolveAdsManagerAccount, persistAdsCustomer, persistAdsContract, validateCampaignReviewInput, persistAdsOverview, readAdsOverview, readAdsCustomers, readAdsContracts, readAdsCampaigns } from "../src/index.js";
 
 const request = (path, options = {}) =>
   new Request("https://central.example" + path, options);
@@ -663,6 +663,43 @@ test("advertising campaign read is constrained to the selected account", async (
   assert.match(db.calls[0].sql, /WHERE cu\.account_id = \?/);
 });
 
+
+test("campaign review input accepts only approve or reject and requires a rejection reason", () => {
+  assert.deepEqual(validateCampaignReviewInput({ action: "approve" }), { action: "approve", reason: null });
+  assert.deepEqual(validateCampaignReviewInput({ action: "reject", reason: "تصویر با ضوابط تطبیق ندارد" }), {
+    action: "reject", reason: "تصویر با ضوابط تطبیق ندارد"
+  });
+  assert.throws(() => validateCampaignReviewInput({ action: "publish" }), /invalid_review_action/);
+  assert.throws(() => validateCampaignReviewInput({ action: "reject", reason: " " }), /invalid_reason/);
+  assert.throws(() => validateCampaignReviewInput({ action: "reject", reason: "x".repeat(1001) }), /invalid_reason/);
+});
+
+test("campaign submit and review routes require authentication before mutation", async () => {
+  const id = "00000000-0000-4000-8000-000000000001";
+  for (const [path, body] of [
+    [`/v1/ads/campaigns/${id}/submit-review`, "{}"],
+    [`/v1/ads/campaigns/${id}/review`, JSON.stringify({ action: "approve" })]
+  ]) {
+    const response = await worker.fetch(request(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-SAHROUD-ACCOUNT": id },
+      body
+    }), {
+      FIREBASE_PROJECT_ID: "sahroud-central-test",
+      CORE_DB: mockDatabase()
+    });
+    assert.equal(response.status, 401, path);
+    assert.equal((await response.json()).error, "authentication_required", path);
+  }
+});
+
+test("campaign approval is not a publication route", async () => {
+  const response = await worker.fetch(request("/v1/ads/campaigns/00000000-0000-4000-8000-000000000001/publish", {
+    method: "POST", body: "{}"
+  }), { CORE_DB: mockDatabase() });
+  assert.equal(response.status, 405);
+  assert.equal((await response.json()).error, "method_not_allowed");
+});
 
 test("advertising campaign mutations remain disabled", async () => {
   const response = await worker.fetch(request("/v1/ads/campaigns", {
