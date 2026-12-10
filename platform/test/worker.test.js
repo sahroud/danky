@@ -328,6 +328,12 @@ test("customer input requires a bounded name and validates optional contact fiel
   assert.throws(() => validateCustomerInput({ display_name: " " }), /invalid_display_name/);
   assert.throws(() => validateCustomerInput({ display_name: "مشتری", email: "not-an-email" }), /invalid_email/);
   assert.throws(() => validateCustomerInput({ display_name: "مشتری", phone: "call me" }), /invalid_phone/);
+  assert.throws(() => validateContractInput({
+    customer_id: "00000000-0000-4000-8000-00000000000z",
+    contract_code: "AD-BAD-ID",
+    starts_at: "2026-12-10",
+    ends_at: "2027-01-10"
+  }), /invalid_customer_id/);
 });
 
 test("contract input enforces date order, integer price and renewal bounds", () => {
@@ -469,6 +475,10 @@ test("advertising account authorization rejects member roles and accounts withou
 test("advertising account authorization rejects malformed account IDs and missing D1", async () => {
   await assert.rejects(
     resolveAdsManagerAccount({ CORE_DB: adsAuthorizationDatabase(null) }, { subject: "s" }, "not-a-uuid"),
+    error => error.status === 400 && error.message === "account_context_required"
+  );
+  await assert.rejects(
+    resolveAdsManagerAccount({ CORE_DB: adsAuthorizationDatabase(null) }, { subject: "s" }, "00000000-0000-4000-8000-00000000000z"),
     error => error.status === 400 && error.message === "account_context_required"
   );
   await assert.rejects(
