@@ -1,6 +1,6 @@
 # SAHROUD Ad Manager — API and rollout design
 
-Status: partially implemented design specification. The branch now contains account-scoped overview/customer/contract reads and authenticated customer plus draft-contract creation, with a Persian RTL dashboard. Creative upload, campaign lifecycle, public delivery, scheduled renewal, real-browser sign-in, and production rollout remain unimplemented. This document describes the intended complete lifecycle; do not describe the service as operational until all release gates are verified.
+Status: partially implemented design specification. The branch now contains account-scoped overview/customer/contract/campaign reads and authenticated customer plus draft-contract creation, with a Persian RTL dashboard. Creative upload, campaign creation and lifecycle transitions, public delivery, scheduled renewal, real-browser sign-in, and production rollout remain unimplemented. This document describes the intended complete lifecycle; do not describe the service as operational until all release gates are verified.
 
 ## Decisions
 
@@ -34,7 +34,7 @@ The initial operator model is account-scoped. A future platform-wide super-admin
 - [Partially implemented] `GET /v1/ads/contracts` and `POST /v1/ads/contracts` — list contracts and create draft contracts with account/customer checks; update/cancel remain pending.
 - [Not implemented] `POST /v1/ads/creatives/upload-intent` — validate image MIME type and size, then issue a short-lived R2 upload URL and a random, server-generated object key.
 - [Not implemented] `POST /v1/ads/creatives/complete` — verify the uploaded R2 object exists and matches the expected content type/size before inserting metadata.
-- [Not implemented] `GET /v1/ads/campaigns` — list campaigns with customer and contract context.
+- [Implemented: read-only] `GET /v1/ads/campaigns` — list campaigns with customer, contract and creative status context, constrained to the selected account. Campaign creation and state transitions remain unimplemented.
 - [Not implemented] `POST /v1/ads/campaigns` — create a draft campaign; validate contract dates and selected product keys against the central product registry.
 - [Not implemented] `POST /v1/ads/campaigns/:id/approve` — approve a campaign; record actor and timestamp. This must not publish.
 - [Not implemented] `POST /v1/ads/campaigns/:id/publish` — manual publish only; require approved creative, active contract, active campaign window and valid scope. Record actor and timestamp.
