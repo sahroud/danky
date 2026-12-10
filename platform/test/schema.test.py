@@ -122,4 +122,95 @@ except sqlite3.IntegrityError:
 else:
     raise AssertionError("Duplicate license hash was accepted")
 
+
+# Advertising manager schema must preserve account ownership through customer,
+# contract, creative and campaign relationships.
+ad_tables = {
+    "ad_customers",
+    "ad_contracts",
+    "ad_creatives",
+    "ad_campaigns",
+    "ad_campaign_targets",
+    "ad_renewal_events",
+    "ad_audit_events",
+}
+assert ad_tables.issubset(tables), (
+    f"Missing advertising tables: {ad_tables - tables}"
+)
+
+connection.execute(
+    "INSERT INTO ad_customers "
+    "(id, account_id, display_name, created_at, updated_at) "
+    "VALUES ('ad-c1', 'a1', 'Test advertiser', 'now', 'now')"
+)
+connection.execute(
+    "INSERT INTO ad_contracts "
+    "(id, customer_id, contract_code, starts_at, ends_at, created_at, updated_at) "
+    "VALUES ('ad-k1', 'ad-c1', 'TEST-001', '2026-01-01', '2026-02-01', 'now', 'now')"
+)
+connection.execute(
+    "INSERT INTO ad_creatives "
+    "(id, customer_id, title, r2_key, mime_type, byte_size, created_at, updated_at) "
+    "VALUES ('ad-cr1', 'ad-c1', 'Test image', 'ads/a1/ad-cr1', "
+    "'image/png', 1024, 'now', 'now')"
+)
+connection.execute(
+    "INSERT INTO ad_campaigns "
+    "(id, contract_id, creative_id, name, starts_at, ends_at, created_at, updated_at) "
+    "VALUES ('ad-ca1', 'ad-k1', 'ad-cr1', 'Test campaign', "
+    "'2026-01-01', '2026-02-01', 'now', 'now')"
+)
+campaign_status = connection.execute(
+    "SELECT status FROM ad_campaigns WHERE id = 'ad-ca1'"
+).fetchone()[0]
+assert campaign_status == "draft", "New advertising campaigns must default to draft"
+
+try:
+    connection.execute(
+        "INSERT INTO ad_campaigns "
+        "(id, contract_id, creative_id, name, starts_at, ends_at, status, "
+        "published_at, created_at, updated_at) "
+        "VALUES ('ad-ca2', 'ad-k1', 'ad-cr1', 'Unapproved publish', "
+        "'2026-01-01', '2026-02-01', 'published', 'now', 'now', 'now')"
+    )
+except sqlite3.IntegrityError:
+    pass
+else:
+    raise AssertionError("Campaign was published without approval metadata")
+
+try:
+    connection.execute(
+        "INSERT INTO ad_contracts "
+        "(id, customer_id, contract_code, starts_at, ends_at, created_at, updated_at) "
+        "VALUES ('ad-k2', 'ad-c1', 'TEST-002', '2026-02-01', '2026-01-01', 'now', 'now')"
+    )
+except sqlite3.IntegrityError:
+    pass
+else:
+    raise AssertionError("Contract with reversed dates was accepted")
+
+try:
+    connection.execute(
+        "INSERT INTO ad_creatives "
+        "(id, customer_id, title, r2_key, mime_type, byte_size, created_at, updated_at) "
+        "VALUES ('ad-cr2', 'ad-c1', 'Invalid image', 'ads/a1/ad-cr2', "
+        "'image/png', 0, 'now', 'now')"
+    )
+except sqlite3.IntegrityError:
+    pass
+else:
+    raise AssertionError("Zero-byte creative was accepted")
+
+try:
+    connection.execute(
+        "INSERT INTO ad_campaigns "
+        "(id, contract_id, creative_id, name, starts_at, ends_at, created_at, updated_at) "
+        "VALUES ('ad-ca3', 'missing-contract', 'ad-cr1', 'Orphan campaign', "
+        "'2026-01-01', '2026-02-01', 'now', 'now')"
+    )
+except sqlite3.IntegrityError:
+    pass
+else:
+    raise AssertionError("Campaign with missing contract was accepted")
+
 print("SAHROUD Central schema tests passed")
