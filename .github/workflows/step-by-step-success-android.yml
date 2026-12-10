@@ -445,8 +445,9 @@ jobs:
                           override fun onPageFinished(view: WebView, url: String?) {
                               if (finished) return
                               finished = true
-                              web.postVisualStateCallback(1L) {
-                                  web.postDelayed({
+                              web.postVisualStateCallback(1L, object : WebView.VisualStateCallback() {
+                                  override fun onComplete(requestId: Long) {
+                                      web.postDelayed({
                                       var bitmap: Bitmap? = null
                                       var pdf: PdfDocument? = null
                                       var output: File? = null
@@ -513,8 +514,9 @@ jobs:
                                           cleanup()
                                           call.reject("ساخت گزارش PDF ناموفق بود: " + (error.message ?: ""))
                                       }
-                                  }, 350)
-                              }
+                                      }, 350)
+                                  }
+                              })
                           }
                       }
                       web.loadDataWithBaseURL("file:///android_asset/", html, "text/html", "UTF-8", null)
