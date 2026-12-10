@@ -498,7 +498,7 @@ test("platform advertising operator grant authorizes a selected active account w
       return {
         bind(...args) { values = args; calls.push({ sql, values }); return this; },
         async first() {
-          if (sql.includes("FROM account_identities ai JOIN principals p JOIN account_memberships")) return null;
+          if (sql.includes("FROM account_identities ai JOIN principals p")) return null;
           if (sql.includes("JOIN ad_platform_admins pa")) return {
             principal_id: "platform-principal",
             account_id: "00000000-0000-4000-8000-000000000001"
@@ -537,7 +537,7 @@ test("revoked platform operator and ordinary account member cannot gain global a
         return {
           bind(...args) { values = args; return this; },
           async first() {
-            if (sql.includes("FROM account_identities ai JOIN principals p JOIN account_memberships")) return membership;
+            if (sql.includes("FROM account_identities ai JOIN principals p")) return membership;
             if (sql.includes("JOIN ad_platform_admins pa")) return null;
             return null;
           }
