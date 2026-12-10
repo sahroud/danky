@@ -648,3 +648,17 @@ test("advertising campaign read is constrained to the selected account", async (
   assert.match(db.calls[0].sql, /JOIN ad_customers cu ON cu\.id = c\.customer_id/);
   assert.match(db.calls[0].sql, /WHERE cu\.account_id = \?/);
 });
+
+
+test("advertising campaign mutations remain disabled", async () => {
+  const response = await worker.fetch(request("/v1/ads/campaigns", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: "must-not-create" })
+  }), {
+    CORS_ALLOWED_ORIGINS: "https://admin.example",
+    CORE_DB: mockDatabase()
+  });
+  assert.equal(response.status, 405);
+  assert.equal((await response.json()).error, "method_not_allowed");
+});
