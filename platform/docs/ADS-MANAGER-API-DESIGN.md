@@ -73,9 +73,10 @@ The current branch contains migrations `0001_core.sql`, `0002_portfolio_products
 
 ## Current branch implementation notes
 
-- API routes currently implemented: `GET /v1/ads/overview`, `GET|POST /v1/ads/customers`, and `GET|POST /v1/ads/contracts`.
+- API routes currently implemented: `GET /v1/ads/overview`, `GET /v1/ads/customers`, `GET /v1/ads/contracts`, `GET /v1/ads/campaigns`, `POST /v1/ads/customers`, and `POST /v1/ads/contracts`. Campaign POST and all campaign lifecycle mutations remain disabled (405).
 - Both POST routes require Firebase bearer authentication, explicit `X-SAHROUD-ACCOUNT`, active account membership and `owner`/`admin` role. Customer and contract data writes are batched with audit records; contract creation is draft-only.
-- The dashboard at `platform/admin/ads.html` supports Firebase Google sign-in, account selection, summary, customer and contract lists, and customer/draft-contract forms. It clears displayed tenant data before account switching, on failed refresh, and on sign-out to avoid stale cross-account information. It still needs Firebase public web-app configuration and a real-browser sign-in test.
+- The dashboard at `platform/admin/ads.html` supports Firebase Google sign-in, account selection, summary, customer, contract and campaign lists, plus customer/draft-contract forms. It clears displayed tenant data before account switching, on failed refresh, and on sign-out to avoid stale cross-account information. It still needs Firebase public web-app configuration and a real-browser sign-in test.
+- Automated tests cover unauthenticated access denial on all four advertising read routes, owner/admin-only account authorization, tenant-scoped read queries, and disabled campaign mutations. These use mocked D1/auth contexts; they are not a live authenticated D1 integration test.
 - Latest verified CI for documentation commit `07280213c913b7ab73ade99dc2538413858b1fed`: push run `48483393550` (run 392) and pull-request run `48483400231` (run 393); both completed successfully. These runs validate the branch workflow, but do not constitute a browser sign-in, R2 upload, production deployment, or production D1 migration.
 
 ## Required tests before release
