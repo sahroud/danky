@@ -662,7 +662,9 @@ async function handle(request, env = {}) {
     response = await listMyAccounts(request, env);
   } else if (request.method === "GET" && url.pathname === "/v1/me") {
     response = await currentUser(request, env);
-  } else if (request.method === "GET" && url.pathname === "/v1/ads/platform/accounts") {\n    response = await listAdsPlatformAccounts(request, env);\n  } else if (request.method === "GET" && url.pathname === "/v1/ads/overview") {
+  } else if (request.method === "GET" && url.pathname === "/v1/ads/platform/accounts") {
+    response = await listAdsPlatformAccounts(request, env);
+  } else if (request.method === "GET" && url.pathname === "/v1/ads/overview") {
     response = await adsOverview(request, env);
   } else if (request.method === "GET" && url.pathname === "/v1/ads/customers") {
     response = await adsCustomers(request, env);
