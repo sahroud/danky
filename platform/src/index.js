@@ -353,6 +353,146 @@ async function adsContracts(request, env) {
   return json({ contracts: result?.results || [], count: result?.results?.length || 0, account_id: actor.accountId });
 }
 
+
+const MAX_ADS_BODY_BYTES = 16 * 1024;
+
+async function readAdsJson(request) {
+  const declared = Number(request.headers.get("content-length") || 0);
+  if (declared > MAX_ADS_BODY_BYTES) throw Object.assign(new Error("request_body_too_large"), { status: 413 });
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > MAX_ADS_BODY_BYTES) {
+    throw Object.assign(new Error("request_body_too_large"), { status: 413 });
+  }
+  let value;
+  try { value = JSON.parse(raw); } catch {
+    throw Object.assign(new Error("invalid_json"), { status: 400 });
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw Object.assign(new Error("invalid_request_body"), { status: 400 });
+  }
+  return value;
+}
+
+function cleanText(value, max, field, required = false) {
+  if (value === undefined || value === null) {
+    if (required) throw Object.assign(new Error("invalid_" + field), { status: 400 });
+    return null;
+  }
+  if (typeof value !== "string") throw Object.assign(new Error("invalid_" + field), { status: 400 });
+  const result = value.trim();
+  if ((required && !result) || result.length > max) {
+    throw Object.assign(new Error("invalid_" + field), { status: 400 });
+  }
+  return result || null;
+}
+
+function validateCustomerInput(body) {
+  const display_name = cleanText(body.display_name, 120, "display_name", true);
+  const contact_name = cleanText(body.contact_name, 120, "contact_name");
+  const email = cleanText(body.email, 254, "email");
+  const phone = cleanText(body.phone, 32, "phone");
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+    throw Object.assign(new Error("invalid_email"), { status: 400 });
+  }
+  if (phone && !/^[+0-9۰-۹٠-٩() .-]{5,32}$/.test(phone)) {
+    throw Object.assign(new Error("invalid_phone"), { status: 400 });
+  }
+  return { display_name, contact_name, email, phone };
+}
+
+function normalizeContractDate(value, field) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    throw Object.assign(new Error("invalid_" + field), { status: 400 });
+  }
+  const date = new Date(value + "T00:00:00.000Z");
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
+    throw Object.assign(new Error("invalid_" + field), { status: 400 });
+  }
+  return date.toISOString();
+}
+
+function validateContractInput(body) {
+  const customer_id = cleanText(body.customer_id, 36, "customer_id", true);
+  if (!/^[0-9a-f-]{36}$/i.test(customer_id)) {
+    throw Object.assign(new Error("invalid_customer_id"), { status: 400 });
+  }
+  const contract_code = cleanText(body.contract_code, 40, "contract_code", true);
+  if (!/^[\p{L}\p{N}._/-]{2,40}$/u.test(contract_code)) {
+    throw Object.assign(new Error("invalid_contract_code"), { status: 400 });
+  }
+  const starts_at = normalizeContractDate(body.starts_at, "starts_at");
+  const ends_at = normalizeContractDate(body.ends_at, "ends_at");
+  if (Date.parse(ends_at) <= Date.parse(starts_at)) {
+    throw Object.assign(new Error("contract_end_must_follow_start"), { status: 400 });
+  }
+  const price_minor = body.price_minor === undefined ? 0 : body.price_minor;
+  if (!Number.isSafeInteger(price_minor) || price_minor < 0 || price_minor > 9000000000000) {
+    throw Object.assign(new Error("invalid_price_minor"), { status: 400 });
+  }
+  const renewal_period_days = body.renewal_period_days === undefined ? 30 : body.renewal_period_days;
+  if (!Number.isInteger(renewal_period_days) || renewal_period_days < 1 || renewal_period_days > 3660) {
+    throw Object.assign(new Error("invalid_renewal_period_days"), { status: 400 });
+  }
+  const auto_renew_enabled = body.auto_renew_enabled === undefined ? true : body.auto_renew_enabled;
+  if (typeof auto_renew_enabled !== "boolean") {
+    throw Object.assign(new Error("invalid_auto_renew_enabled"), { status: 400 });
+  }
+  const notes = cleanText(body.notes, 2000, "notes");
+  return {
+    customer_id, contract_code, starts_at, ends_at, price_minor,
+    currency: "IRR",
+    renewal_mode: auto_renew_enabled ? "automatic" : "manual",
+    renewal_period_days,
+    auto_renew_enabled: auto_renew_enabled ? 1 : 0,
+    notes
+  };
+}
+
+async function createAdsCustomer(request, env) {
+  const actor = await requireAdsManager(request, env);
+  const input = validateCustomerInput(await readAdsJson(request));
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  await env.CORE_DB.batch([
+    env.CORE_DB.prepare("INSERT INTO ad_customers (id, account_id, display_name, contact_name, email, phone, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?)")
+      .bind(id, actor.accountId, input.display_name, input.contact_name, input.email, input.phone, now, now),
+    env.CORE_DB.prepare("INSERT INTO ad_audit_events (id, actor_principal_id, customer_id, event_type, outcome, metadata_json, created_at) VALUES (?, ?, ?, 'customer.created', 'success', ?, ?)")
+      .bind(crypto.randomUUID(), actor.principalId, id, JSON.stringify({ account_id: actor.accountId }), now)
+  ]);
+  return json({ customer: { id, ...input, status: "active", created_at: now, updated_at: now }, account_id: actor.accountId }, 201);
+}
+
+async function createAdsContract(request, env) {
+  const actor = await requireAdsManager(request, env);
+  const input = validateContractInput(await readAdsJson(request));
+  const customer = await env.CORE_DB.prepare(
+    "SELECT id FROM ad_customers WHERE id = ? AND account_id = ? AND status = 'active' LIMIT 1"
+  ).bind(input.customer_id, actor.accountId).first();
+  if (!customer) throw Object.assign(new Error("customer_not_found_in_account"), { status: 404 });
+
+  const duplicate = await env.CORE_DB.prepare(
+    "SELECT id FROM ad_contracts WHERE contract_code = ? LIMIT 1"
+  ).bind(input.contract_code).first();
+  if (duplicate) throw Object.assign(new Error("contract_code_already_exists"), { status: 409 });
+
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  try {
+    await env.CORE_DB.batch([
+      env.CORE_DB.prepare("INSERT INTO ad_contracts (id, customer_id, contract_code, starts_at, ends_at, price_minor, currency, renewal_mode, renewal_period_days, status, auto_renew_enabled, next_renewal_at, notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, NULL, ?, ?, ?)")
+        .bind(id, input.customer_id, input.contract_code, input.starts_at, input.ends_at, input.price_minor, input.currency, input.renewal_mode, input.renewal_period_days, input.auto_renew_enabled, input.notes, now, now),
+      env.CORE_DB.prepare("INSERT INTO ad_audit_events (id, actor_principal_id, customer_id, contract_id, event_type, outcome, metadata_json, created_at) VALUES (?, ?, ?, ?, 'contract.created', 'success', ?, ?)")
+        .bind(crypto.randomUUID(), actor.principalId, input.customer_id, id, JSON.stringify({ account_id: actor.accountId, initial_status: "draft" }), now)
+    ]);
+  } catch (error) {
+    if (/UNIQUE constraint failed: ad_contracts\.contract_code/i.test(String(error?.message || error))) {
+      throw Object.assign(new Error("contract_code_already_exists"), { status: 409 });
+    }
+    throw error;
+  }
+  return json({ contract: { id, ...input, status: "draft", next_renewal_at: null, created_at: now, updated_at: now }, account_id: actor.accountId }, 201);
+}
+
 async function handle(request, env = {}) {
   const url = new URL(request.url);
   const origin = request.headers.get("Origin");
@@ -398,6 +538,12 @@ async function handle(request, env = {}) {
     response = await adsCustomers(request, env);
   } else if (request.method === "GET" && url.pathname === "/v1/ads/contracts") {
     response = await adsContracts(request, env);
+  } else if (request.method === "POST" && url.pathname === "/v1/ads/customers") {
+    response = await createAdsCustomer(request, env);
+  } else if (request.method === "POST" && url.pathname === "/v1/ads/contracts") {
+    response = await createAdsContract(request, env);
+  } else if (url.pathname === "/v1/ads/customers" || url.pathname === "/v1/ads/contracts") {
+    response = json({ error: "method_not_allowed" }, 405, { allow: "GET, POST, OPTIONS" });
   } else if (url.pathname === "/v1/auth/session") {
     response = json({ error: "method_not_allowed" }, 405, { allow: "POST, OPTIONS" });
   } else if (url.pathname === "/v1/me") {
@@ -427,4 +573,4 @@ export default {
   }
 };
 
-export { handle, API_VERSION, databaseHealth, verifyFirebaseIdToken, resolveCentralIdentity, listMyAccounts, requireAdsManager, adsOverview, adsCustomers, adsContracts };
+export { handle, API_VERSION, databaseHealth, verifyFirebaseIdToken, resolveCentralIdentity, listMyAccounts, requireAdsManager, adsOverview, adsCustomers, adsContracts, readAdsJson, validateCustomerInput, validateContractInput, normalizeContractDate };
