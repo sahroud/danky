@@ -610,4 +610,4 @@ export default {
   }
 };
 
-export { handle, API_VERSION, databaseHealth, verifyFirebaseIdToken, resolveCentralIdentity, listMyAccounts, requireAdsManager, adsOverview, adsCustomers, adsContracts, readAdsOverview, readAdsCustomers, readAdsContracts, resolveAdsManagerAccount, readAdsJson, validateCustomerInput, validateContractInput, normalizeContractDate, persistAdsCustomer, persistAdsContract };
+export { handle, API_VERSION, databaseHealth, verifyFirebaseIdToken, resolveCentralIdentity, listMyAccounts, requireAdsManager, adsOverview, adsCustomers, adsContracts, readAdsOverview, readAdsCustomers, readAdsContracts, readAdsCampaigns, resolveAdsManagerAccount, readAdsJson, validateCustomerInput, validateContractInput, normalizeContractDate, persistAdsCustomer, persistAdsContract };
