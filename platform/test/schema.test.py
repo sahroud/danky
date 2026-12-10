@@ -310,3 +310,31 @@ else:
     raise AssertionError("Campaign update published without publisher identity")
 
 print("SAHROUD Central schema tests passed")
+
+
+# Campaign review metadata is persisted separately from publication metadata.
+review_columns = {
+    row[1] for row in connection.execute("PRAGMA table_info(ad_campaigns)")
+}
+assert "review_reason" in review_columns, "Campaign review reason column is missing"
+connection.execute(
+    "UPDATE ad_campaigns SET status = 'pending_review' WHERE id = 'ad-ca1'"
+)
+connection.execute(
+    "UPDATE ad_campaigns SET status = 'rejected', review_reason = 'Needs a compliant image' WHERE id = 'ad-ca1'"
+)
+assert connection.execute(
+    "SELECT review_reason FROM ad_campaigns WHERE id = 'ad-ca1'"
+).fetchone()[0] == "Needs a compliant image"
+try:
+    connection.execute(
+        "UPDATE ad_campaigns SET review_reason = ? WHERE id = 'ad-ca1'",
+        ("x" * 1001,)
+    )
+except sqlite3.IntegrityError:
+    pass
+else:
+    raise AssertionError("Campaign review reason exceeded its database limit")
+assert connection.execute(
+    "SELECT status, published_at FROM ad_campaigns WHERE id = 'ad-ca1'"
+).fetchone() == ("rejected", None), "Review rejection must not publish a campaign"
