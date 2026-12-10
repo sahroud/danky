@@ -588,4 +588,4 @@ export default {
   }
 };
 
-export { handle, API_VERSION, databaseHealth, verifyFirebaseIdToken, resolveCentralIdentity, listMyAccounts, requireAdsManager, adsOverview, adsCustomers, adsContracts, resolveAdsManagerAccount, readAdsJson, validateCustomerInput, validateContractInput, normalizeContractDate };
+export { handle, API_VERSION, databaseHealth, verifyFirebaseIdToken, resolveCentralIdentity, listMyAccounts, requireAdsManager, adsOverview, adsCustomers, adsContracts, resolveAdsManagerAccount, readAdsJson, validateCustomerInput, validateContractInput, normalizeContractDate, persistAdsCustomer, persistAdsContract };
