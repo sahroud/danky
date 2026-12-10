@@ -5,7 +5,7 @@ PRAGMA foreign_keys = ON;
 
 CREATE TABLE IF NOT EXISTS ad_customers (
   id TEXT PRIMARY KEY,
-  account_id TEXT REFERENCES accounts(id),
+  account_id TEXT NOT NULL REFERENCES accounts(id),
   display_name TEXT NOT NULL,
   contact_name TEXT,
   email TEXT,
@@ -110,6 +110,8 @@ CREATE TABLE IF NOT EXISTS ad_audit_events (
   created_at TEXT NOT NULL
 );
 
+CREATE INDEX IF NOT EXISTS idx_ad_customers_account_created
+  ON ad_customers(account_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_ad_contracts_renewal
   ON ad_contracts(status, auto_renew_enabled, ends_at);
 CREATE INDEX IF NOT EXISTS idx_ad_creatives_customer
