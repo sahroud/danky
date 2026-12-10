@@ -430,7 +430,10 @@ function adsAuthorizationDatabase(row) {
       let values = [];
       return {
         bind(...args) { values = args; calls.push({ sql, values }); return this; },
-        async first() { return row; }
+        async first() {
+          if (sql.includes("JOIN ad_platform_admins pa")) return null;
+          return row;
+        }
       };
     }
   };
