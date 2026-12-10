@@ -65,8 +65,8 @@ The current branch contains migrations `0001_core.sql`, `0002_portfolio_products
 
 - API routes currently implemented: `GET /v1/ads/overview`, `GET|POST /v1/ads/customers`, and `GET|POST /v1/ads/contracts`.
 - Both POST routes require Firebase bearer authentication, explicit `X-SAHROUD-ACCOUNT`, active account membership and `owner`/`admin` role. Customer and contract data writes are batched with audit records; contract creation is draft-only.
-- The dashboard at `platform/admin/ads.html` supports Firebase Google sign-in, account selection, summary, customer and contract lists, and customer/draft-contract forms. It still needs Firebase public web-app configuration and a real-browser sign-in test.
-- Latest confirmed CI for the index optimization: run `48476885599`, commit `46a9d2a2309d1c85d6e9c6b23203bf90740141b4`, conclusion `success`. No production deployment or D1 migration was performed.
+- The dashboard at `platform/admin/ads.html` supports Firebase Google sign-in, account selection, summary, customer and contract lists, and customer/draft-contract forms. It clears displayed tenant data before account switching, on failed refresh, and on sign-out to avoid stale cross-account information. It still needs Firebase public web-app configuration and a real-browser sign-in test.
+- Latest confirmed CI: run `48478879854` (run 368), commit `96bb32c8575208ffdc33e11b8cbfc91c1ba75e49`, conclusion `success`; 62 tests passed, 0 failed, and central D1 schema validation passed. No production deployment or D1 migration was performed.
 
 ## Required tests before release
 
