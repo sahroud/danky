@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { API_VERSION, resolveCentralIdentity } from "../src/index.js";
+import worker, { API_VERSION, resolveCentralIdentity, validateCustomerInput, validateContractInput, normalizeContractDate, readAdsJson } from "../src/index.js";
 
 const request = (path, options = {}) =>
   new Request("https://central.example" + path, options);
@@ -304,4 +304,93 @@ test("CORS preflight advertises the explicit advertising account header", async 
   }), { CORS_ALLOWED_ORIGINS: "https://sahroud.github.io" });
   assert.equal(response.status, 204);
   assert.match(response.headers.get("access-control-allow-headers"), /X-SAHROUD-ACCOUNT/);
+});
+
+
+test("customer input requires a bounded name and validates optional contact fields", () => {
+  assert.deepEqual(validateCustomerInput({
+    display_name: "  شرکت نمونه  ",
+    contact_name: "مدیر فروش",
+    email: "sales@example.com",
+    phone: "+982112345678"
+  }), {
+    display_name: "شرکت نمونه",
+    contact_name: "مدیر فروش",
+    email: "sales@example.com",
+    phone: "+982112345678"
+  });
+  assert.throws(() => validateCustomerInput({ display_name: " " }), /invalid_display_name/);
+  assert.throws(() => validateCustomerInput({ display_name: "مشتری", email: "not-an-email" }), /invalid_email/);
+  assert.throws(() => validateCustomerInput({ display_name: "مشتری", phone: "call me" }), /invalid_phone/);
+});
+
+test("contract input enforces date order, integer price and renewal bounds", () => {
+  const valid = validateContractInput({
+    customer_id: "00000000-0000-4000-8000-000000000001",
+    contract_code: "AD-1406-01",
+    starts_at: "2026-12-10",
+    ends_at: "2027-01-10",
+    price_minor: 2500000,
+    auto_renew_enabled: true
+  });
+  assert.equal(valid.currency, "IRR");
+  assert.equal(valid.renewal_mode, "automatic");
+  assert.equal(valid.auto_renew_enabled, 1);
+  assert.equal(valid.status, undefined);
+  assert.throws(() => validateContractInput({
+    customer_id: "00000000-0000-4000-8000-000000000001",
+    contract_code: "AD-01",
+    starts_at: "2027-02-01",
+    ends_at: "2027-01-01"
+  }), /contract_end_must_follow_start/);
+  assert.throws(() => validateContractInput({
+    customer_id: "00000000-0000-4000-8000-000000000001",
+    contract_code: "AD-02",
+    starts_at: "2026-12-10",
+    ends_at: "2027-01-10",
+    price_minor: 1.5
+  }), /invalid_price_minor/);
+  assert.throws(() => validateContractInput({
+    customer_id: "00000000-0000-4000-8000-000000000001",
+    contract_code: "AD-03",
+    starts_at: "2026-12-10",
+    ends_at: "2027-01-10",
+    renewal_period_days: 0
+  }), /invalid_renewal_period_days/);
+});
+
+test("contract date parser rejects impossible calendar dates", () => {
+  assert.equal(normalizeContractDate("2026-12-10", "starts_at"), "2026-12-10T00:00:00.000Z");
+  assert.throws(() => normalizeContractDate("2026-02-30", "starts_at"), /invalid_starts_at/);
+});
+
+test("advertising JSON parser rejects malformed, non-object and oversized bodies", async () => {
+  await assert.rejects(readAdsJson(request("/v1/ads/customers", {
+    method: "POST",
+    body: "{bad"
+  })), /invalid_json/);
+  await assert.rejects(readAdsJson(request("/v1/ads/customers", {
+    method: "POST",
+    body: "[]"
+  })), /invalid_request_body/);
+  await assert.rejects(readAdsJson(request("/v1/ads/customers", {
+    method: "POST",
+    headers: { "content-length": "20000" },
+    body: "{}"
+  })), /request_body_too_large/);
+});
+
+test("customer and contract writes require authentication before reading request bodies", async () => {
+  for (const path of ["/v1/ads/customers", "/v1/ads/contracts"]) {
+    const response = await worker.fetch(request(path, {
+      method: "POST",
+      headers: { "X-SAHROUD-ACCOUNT": "00000000-0000-4000-8000-000000000001" },
+      body: JSON.stringify({})
+    }), {
+      FIREBASE_PROJECT_ID: "sahroud-central-test",
+      CORE_DB: mockDatabase()
+    });
+    assert.equal(response.status, 401, path);
+    assert.equal((await response.json()).error, "authentication_required", path);
+  }
 });
