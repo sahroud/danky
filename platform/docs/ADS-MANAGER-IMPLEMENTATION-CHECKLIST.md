@@ -6,9 +6,9 @@ This checklist tracks real implementation separately from design. An unchecked i
 
 - [x] Existing central D1 binding is `CORE_DB`.
 - [x] Existing Firebase bearer-token verification and central identity resolution are available in `src/index.js`.
-- [x] Advertising schema is in `migrations/0005_ads_manager.sql`, with campaign integrity triggers in `migrations/0006_ads_campaign_integrity.sql`; triggers enforce same-customer creative ownership and approval/publication actor+timestamp metadata on inserts and updates.
+- [x] Advertising schema is in `migrations/0005_ads_manager.sql`, with campaign integrity triggers in `migrations/0006_ads_campaign_integrity.sql` and bounded review-reason metadata in `migrations/0007_ads_campaign_review.sql`; triggers enforce same-customer creative ownership and approval/publication actor+timestamp metadata on inserts and updates.
 - [x] Existing central product registry is in `migrations/0001_core.sql`.
-- [x] API includes four account-scoped advertising read routes (overview, customers, contracts, campaigns), plus authenticated customer and draft-contract creation routes.
+- [x] API includes four account-scoped advertising read routes (overview, customers, contracts, campaigns), authenticated customer and draft-contract creation, and account-scoped campaign submit-for-review/approve/reject routes.
 - [x] Existing admin launcher remains intact; a separate Persian RTL advertising dashboard is available at `admin/ads.html`.
 - [x] Existing Wrangler configuration does not declare an R2 bucket binding.
 - [x] Cloudflare dashboard review confirms the existing Worker currently has a D1 binding but no R2 bucket binding.
@@ -36,16 +36,16 @@ This checklist tracks real implementation separately from design. An unchecked i
 - [x] Read-only customer list endpoint: `GET /v1/ads/customers` (account-scoped).
 - [x] Read-only contract list endpoint: `GET /v1/ads/contracts` (account-scoped).
 - [x] Read-only overview endpoint: `GET /v1/ads/overview`.
-- [x] Read-only campaign list endpoint: `GET /v1/ads/campaigns` (account-scoped); campaign creation and lifecycle mutations remain disabled (405).
+- [x] Read-only campaign list endpoint: `GET /v1/ads/campaigns` (account-scoped), including review reason metadata.
 - [x] Customer create API (account-scoped; bounded JSON body; field validation; audit event).
 - [x] Contract create API (customer must belong to selected account; date/price/renewal validation; draft-only creation; audit event).
 - [ ] Customer/contract update and cancellation.
 - [ ] Creative upload-intent and upload-completion verification (blocked on a legitimate storage binding/provider).
-- [ ] Campaign create/edit/submit-for-review.
-- [ ] Separate approve and manual publish actions.
-- [ ] Pause/reject/archive actions.
+- [ ] Campaign create/edit. [x] Draft-to-pending-review submission (account-scoped, owner/admin only).
+- [x] Separate approve/reject review action (approval does not publish; rejection requires a reason). [ ] Manual publish action remains blocked.
+- [x] Reject action with required reason and audit event. [ ] Pause/archive actions.
 - [ ] Public delivery endpoint with server-side eligibility filtering.
-- [ ] Audit events for successful and denied mutations.
+- [x] Success audit events for customer, contract and campaign submit/review mutations. [ ] Denied-mutation audit coverage.
 - [ ] Scheduled idempotent contract renewal; no payment collection implied.
 
 ### Storage
@@ -57,7 +57,7 @@ This checklist tracks real implementation separately from design. An unchecked i
 
 ### Management UI
 - [x] Persian RTL dashboard with Google/Firebase sign-in, account selection, summary cards, customer list and contract list (`admin/ads.html`); tenant data is cleared on account switch, failed refresh and sign-out.
-- [ ] Dashboard pending-review action queue.
+- [ ] Dashboard pending-review action queue and review buttons.
 - [x] Customer creation form wired to the account-scoped create API.
 - [x] Draft-contract creation form wired to the account-scoped create API, with start/end date and auto-renew toggle.
 - [x] Ignore late dashboard responses from a previous account/load so stale data cannot overwrite the current tenant view.
@@ -69,7 +69,7 @@ This checklist tracks real implementation separately from design. An unchecked i
 - [ ] Mobile RTL layout and Persian numeral/date presentation.
 
 ### Quality and release
-- [ ] Unit tests for every remaining authorization and lifecycle rule (account-scoped reads have query-binding coverage; migration tests cover campaign creative ownership and approval/publication metadata on insert and update).
+- [x] Tests cover campaign review action validation, required rejection reason, unauthenticated route denial, approval-not-publication, and bounded review-reason database metadata. [ ] Full mutation authorization/concurrency integration tests remain required.
 - [x] Pure input-validation tests for customer and contract creation.
 - [x] Isolated account authorization tests for owner/admin, member, missing membership, malformed account ID and missing D1.
 - [x] Isolated D1 persistence tests verify account scoping, draft-only contract creation, audit batching, cross-account rejection and duplicate-contract rejection.
