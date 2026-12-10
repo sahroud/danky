@@ -238,7 +238,7 @@ test("CORS advertises POST for Firebase authentication", async () => {
   }), { CORS_ALLOWED_ORIGINS: "https://app.sahroud.example" });
   assert.equal(response.status, 204);
   assert.equal(response.headers.get("access-control-allow-methods"), "GET, POST, OPTIONS");
-  assert.equal(response.headers.get("access-control-allow-headers"), "Content-Type, Authorization");
+  assert.equal(response.headers.get("access-control-allow-headers"), "Content-Type, Authorization, X-SAHROUD-ACCOUNT");
 });
 
 test("authentication errors preserve CORS headers for an allowed browser origin", async () => {
@@ -291,4 +291,17 @@ test("ads customer and contract endpoints never allow unauthenticated access", a
 test("ads manager endpoints remain read-only in this release", async () => {
   const response = await worker.fetch(request("/v1/ads/customers", { method: "POST" }), {});
   assert.equal(response.status, 405);
+});
+
+test("CORS preflight advertises the explicit advertising account header", async () => {
+  const response = await worker.fetch(request("/v1/ads/overview", {
+    method: "OPTIONS",
+    headers: {
+      Origin: "https://sahroud.github.io",
+      "Access-Control-Request-Method": "GET",
+      "Access-Control-Request-Headers": "authorization,x-sahroud-account"
+    }
+  }), { CORS_ALLOWED_ORIGINS: "https://sahroud.github.io" });
+  assert.equal(response.status, 204);
+  assert.match(response.headers.get("access-control-allow-headers"), /X-SAHROUD-ACCOUNT/);
 });
