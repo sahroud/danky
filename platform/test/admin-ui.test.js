@@ -56,3 +56,13 @@ test("advertising dashboard ignores stale responses after a newer account load s
   assert.match(html, /if\(requestId===dashboardLoadId&&requestAccount===activeAccount\)showStatus/);
   assert.match(html, /function clearDashboardData\(\)\{dashboardLoadId\+\+/);
 });
+
+test("advertising customer and contract forms block duplicate submissions and ignore results after account changes", async () => {
+  const html = await readFile(new URL("../admin/ads.html", import.meta.url), "utf8");
+  assert.match(html, /function setFormBusy\(form,busy\)/);
+  assert.match(html, /if\(form\.dataset\.busy==="true"&&!busy\)return false/);
+  assert.match(html, /const submittedAccount=activeAccount;try\{await api\(/);
+  assert.match(html, /if\(activeAccount===submittedAccount\)\{showStatus\("dataStatus","مشتری با موفقیت ثبت شد\."/);
+  assert.match(html, /if\(activeAccount===submittedAccount\)\{showStatus\("dataStatus","قرارداد به‌صورت پیش‌نویس ثبت شد/);
+  assert.match(html, /finally\{setFormBusy\(form,false\)\}/);
+});
