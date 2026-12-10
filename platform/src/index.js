@@ -329,7 +329,7 @@ async function currentUser(request, env) {
 
 async function resolveAdsManagerAccount(env, identity, accountId) {
   if (!env?.CORE_DB) throw Object.assign(new Error("core_database_not_configured"), { status: 503 });
-  if (typeof accountId !== "string" || !/^[0-9a-f-]{36}$/i.test(accountId)) {
+  if (typeof accountId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(accountId)) {
     throw Object.assign(new Error("account_context_required"), { status: 400 });
   }
   const row = await env.CORE_DB.prepare("SELECT p.id AS principal_id, am.account_id, am.role FROM account_identities ai JOIN principals p ON p.id = ai.principal_id JOIN account_memberships am ON am.principal_id = p.id JOIN accounts a ON a.id = am.account_id WHERE ai.provider = 'firebase' AND ai.provider_subject = ? AND p.status = 'active' AND am.account_id = ? AND am.status = 'active' AND a.status = 'active' LIMIT 1").bind(identity.subject, accountId).first();
@@ -429,7 +429,7 @@ function normalizeContractDate(value, field) {
 
 function validateContractInput(body) {
   const customer_id = cleanText(body.customer_id, 36, "customer_id", true);
-  if (!/^[0-9a-f-]{36}$/i.test(customer_id)) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(customer_id)) {
     throw Object.assign(new Error("invalid_customer_id"), { status: 400 });
   }
   const contract_code = cleanText(body.contract_code, 40, "contract_code", true);
