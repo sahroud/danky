@@ -1,4 +1,4 @@
--- SAHROUD CENTRAL migration 0003: advertising manager.
+-- SAHROUD CENTRAL migration 0005: advertising manager.
 -- Metadata only: creative binaries live in the existing Cloudflare R2 account/bucket.
 -- Publication is always manual; contract renewal is automatic when enabled.
 PRAGMA foreign_keys = ON;
@@ -112,10 +112,14 @@ CREATE TABLE IF NOT EXISTS ad_audit_events (
 
 CREATE INDEX IF NOT EXISTS idx_ad_customers_account_created
   ON ad_customers(account_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_ad_contracts_customer_end
+  ON ad_contracts(customer_id, ends_at DESC);
 CREATE INDEX IF NOT EXISTS idx_ad_contracts_renewal
   ON ad_contracts(status, auto_renew_enabled, ends_at);
 CREATE INDEX IF NOT EXISTS idx_ad_creatives_customer
   ON ad_creatives(customer_id, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_ad_campaigns_contract
+  ON ad_campaigns(contract_id, status, starts_at, ends_at);
 CREATE INDEX IF NOT EXISTS idx_ad_campaigns_status_dates
   ON ad_campaigns(status, starts_at, ends_at);
 CREATE INDEX IF NOT EXISTS idx_ad_targets_product_placement
