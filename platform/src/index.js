@@ -354,6 +354,10 @@ async function readAdsContracts(env, accountId) {
   const result = await env.CORE_DB.prepare("SELECT c.id, c.customer_id, cu.display_name AS customer_name, c.contract_code, c.starts_at, c.ends_at, c.price_minor, c.currency, c.renewal_mode, c.renewal_period_days, c.auto_renew_enabled, c.next_renewal_at, c.status, c.notes FROM ad_contracts c JOIN ad_customers cu ON cu.id = c.customer_id WHERE cu.account_id = ? ORDER BY c.ends_at DESC LIMIT 200").bind(accountId).all();
   return result?.results || [];
 }
+async function readAdsCampaigns(env, accountId) {
+  const result = await env.CORE_DB.prepare("SELECT ca.id, ca.contract_id, ca.creative_id, ca.name, ca.scope, ca.starts_at, ca.ends_at, ca.status, ca.approved_at, ca.published_at, cu.display_name AS customer_name, c.contract_code, cr.title AS creative_title, cr.status AS creative_status FROM ad_campaigns ca JOIN ad_contracts c ON c.id = ca.contract_id JOIN ad_customers cu ON cu.id = c.customer_id JOIN ad_creatives cr ON cr.id = ca.creative_id WHERE cu.account_id = ? ORDER BY ca.created_at DESC LIMIT 200").bind(accountId).all();
+  return result?.results || [];
+}
 async function adsOverview(request, env) {
   const actor = await requireAdsManager(request, env);
   return json({ overview: await readAdsOverview(env, actor.accountId), account_id: actor.accountId, api_version: API_VERSION });
@@ -367,6 +371,11 @@ async function adsContracts(request, env) {
   const actor = await requireAdsManager(request, env);
   const contracts = await readAdsContracts(env, actor.accountId);
   return json({ contracts, count: contracts.length, account_id: actor.accountId });
+}
+async function adsCampaigns(request, env) {
+  const actor = await requireAdsManager(request, env);
+  const campaigns = await readAdsCampaigns(env, actor.accountId);
+  return json({ campaigns, count: campaigns.length, account_id: actor.accountId });
 }
 
 
@@ -564,11 +573,13 @@ async function handle(request, env = {}) {
     response = await adsCustomers(request, env);
   } else if (request.method === "GET" && url.pathname === "/v1/ads/contracts") {
     response = await adsContracts(request, env);
+  } else if (request.method === "GET" && url.pathname === "/v1/ads/campaigns") {
+    response = await adsCampaigns(request, env);
   } else if (request.method === "POST" && url.pathname === "/v1/ads/customers") {
     response = await createAdsCustomer(request, env);
   } else if (request.method === "POST" && url.pathname === "/v1/ads/contracts") {
     response = await createAdsContract(request, env);
-  } else if (url.pathname === "/v1/ads/customers" || url.pathname === "/v1/ads/contracts") {
+  } else if (["/v1/ads/customers", "/v1/ads/contracts", "/v1/ads/campaigns"].includes(url.pathname)) {
     response = json({ error: "method_not_allowed" }, 405, { allow: "GET, POST, OPTIONS" });
   } else if (url.pathname === "/v1/auth/session") {
     response = json({ error: "method_not_allowed" }, 405, { allow: "POST, OPTIONS" });
