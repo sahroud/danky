@@ -1,5 +1,6 @@
 -- SAHROUD CENTRAL migration 0005: advertising manager.
--- Metadata only: creative binaries live in the existing Cloudflare R2 account/bucket.
+-- Metadata only: creative binaries require an explicitly configured and verified R2 bucket binding.
+-- No R2 binding is currently configured; creative upload and public delivery remain disabled.
 -- Publication is always manual; contract renewal is automatic when enabled.
 PRAGMA foreign_keys = ON;
 
