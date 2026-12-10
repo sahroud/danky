@@ -11,6 +11,16 @@ This checklist tracks real implementation separately from design. An unchecked i
 - [x] API includes account-scoped advertising overview, customer and contract read routes, plus authenticated customer and draft-contract creation routes.
 - [x] Existing admin launcher remains intact; a separate Persian RTL advertising dashboard is available at `admin/ads.html`.
 - [x] Existing Wrangler configuration does not declare an R2 bucket binding.
+- [x] Cloudflare dashboard review confirms the existing Worker currently has a D1 binding but no R2 bucket binding.
+- [x] R2 onboarding reaches a billing checkout that requires billing-address details and authorization for monthly overage charges; user has not authorized or completed this subscription.
+
+## Interim decision — R2 billing unavailable
+
+- [x] Do not ask the user to enter fabricated billing details, borrow an address, or bypass provider eligibility/payment rules.
+- [x] Keep production creative upload and public ad delivery disabled until a legitimate storage option is available and tested.
+- [ ] For development/demo only, assess a manually committed static image asset in the existing GitHub repository and existing Pages deployment path; this is not customer upload, private storage, or automatic expiry.
+- [ ] Do not put GitHub tokens or write credentials in browser code or public files.
+- [ ] Reassess storage only when an account-eligible provider and its quotas, terms, access method and billing conditions are known.
 
 ## Implementation — do not mark complete until tested
 
@@ -29,7 +39,7 @@ This checklist tracks real implementation separately from design. An unchecked i
 - [x] Customer create API (account-scoped; bounded JSON body; field validation; audit event).
 - [x] Contract create API (customer must belong to selected account; date/price/renewal validation; draft-only creation; audit event).
 - [ ] Customer/contract update and cancellation.
-- [ ] Creative upload-intent and upload-completion verification.
+- [ ] Creative upload-intent and upload-completion verification (blocked on a legitimate storage binding/provider).
 - [ ] Campaign create/edit/submit-for-review.
 - [ ] Separate approve and manual publish actions.
 - [ ] Pause/reject/archive actions.
@@ -38,10 +48,11 @@ This checklist tracks real implementation separately from design. An unchecked i
 - [ ] Scheduled idempotent contract renewal; no payment collection implied.
 
 ### Storage
-- [ ] Confirm the exact existing Cloudflare R2 bucket and binding name before adding Wrangler configuration.
+- [ ] Confirm an account-eligible storage provider and exact bucket/binding name.
 - [ ] Enforce JPEG/PNG/WebP allowlist and byte-size limits.
 - [ ] Generate object keys server-side; verify uploaded object metadata.
 - [ ] Provide controlled asset delivery; never expose bucket credentials or raw private object keys.
+- [ ] Do not use D1 BLOB, browser local storage, Worker memory or data URLs for production creative binaries.
 
 ### Management UI
 - [x] Persian RTL dashboard with Google/Firebase sign-in, account selection, summary cards, customer list and contract list (`admin/ads.html`); tenant data is cleared on account switch, failed refresh and sign-out.
@@ -50,7 +61,7 @@ This checklist tracks real implementation separately from design. An unchecked i
 - [x] Draft-contract creation form wired to the account-scoped create API, with start/end date and auto-renew toggle.
 - [x] Ignore late dashboard responses from a previous account/load so stale data cannot overwrite the current tenant view.
 - [x] Prevent duplicate customer/contract form submissions while a request is in progress; only update the initiating account's UI after completion.
-- [ ] Creative upload and preview.
+- [ ] Creative upload and preview (blocked on storage provider).
 - [ ] Campaign targeting: All products or selected products.
 - [ ] Explicit approval and separate Publish button.
 - [ ] Renewal history, campaign history and audit trail.
@@ -66,11 +77,10 @@ This checklist tracks real implementation separately from design. An unchecked i
 - [ ] Cross-account access tests for every resource type beyond the currently account-scoped customer/contract reads and their ownership validation.
 - [ ] Delivery tests for all/selected scope and date boundaries.
 - [ ] Renewal idempotency tests including repeated scheduled invocation.
-- [ ] R2 upload rejection tests.
-- [x] GitHub Actions run `48478879854` (run 368) on commit `96bb32c8575208ffdc33e11b8cbfc91c1ba75e49` completed successfully: 62 tests passed, 0 failed; central D1 migration/schema validation passed.
+- [ ] Storage upload rejection tests for invalid type, excessive size and metadata mismatch.
+- [x] Latest confirmed GitHub Actions push run `48479781562` (run 384) and pull-request run `48479788219` (run 385) for commit `9fbaca71d306c7ec47d11e49acfefb45cd3c667d` both completed successfully. API/authentication tests and central D1 migration/constraint validation passed in both.
 - [x] UI regression tests verify stale tenant data is cleared on account switch, failed refresh and sign-out, and late responses from older account loads are ignored.
 - [x] UI regression tests verify customer/contract submit buttons are guarded against duplicate submissions and completion UI is scoped to the account that initiated the request.
-- [x] Latest GitHub Actions push run `48479781562` (run 384) and pull-request run `48479788219` (run 385) for commit `9fbaca71d306c7ec47d11e49acfefb45cd3c667d` both completed successfully. In both runs, API/authentication tests and central D1 migration/constraint validation passed.
 - [ ] Browser end-to-end test of the dashboard with a real Firebase Web App config.
 - [ ] Verify D1 migration ledger before any production migration.
 - [ ] Deploy Worker and static UI only after tests pass.
@@ -79,4 +89,4 @@ This checklist tracks real implementation separately from design. An unchecked i
 
 ## Current release status
 
-Not production-ready. Three account-scoped read endpoints, authenticated customer and draft-contract creation, and a Persian RTL dashboard with customer/contract forms are committed on `feat/sahroud-ad-manager-ui`. The UI now also guards against duplicate form submissions and ignores late responses from earlier account/dashboard loads. The latest correction for a malformed escaped newline passed both push and pull-request CI runs (384 and 385); API/authentication tests and central D1 migration/constraint validation passed in both. The earlier confirmed run `48478879854` (run 368) recorded 62 passing tests and remains useful historical evidence, but is not the latest run. Full authenticated D1 mutation integration tests and a real browser sign-in smoke test remain required. The dashboard still requires the existing Firebase Web App public configuration and a browser sign-in smoke test. No production Worker deployment or remote D1 migration was performed. Customer/contract creation code is implemented in this branch but is not deployed to production; R2 binding, creative upload, campaign lifecycle, scheduled renewal job, and public ad-delivery endpoint remain unimplemented. Do not treat this branch as production functionality.
+Not production-ready. Three account-scoped read endpoints, authenticated customer and draft-contract creation, and a Persian RTL dashboard with customer/contract forms are committed on `feat/sahroud-ad-manager-ui`. The UI guards against duplicate form submissions and ignores late responses from earlier account/dashboard loads. The latest correction for a malformed escaped newline passed both push and pull-request CI runs (384 and 385); API/authentication tests and central D1 migration/constraint validation passed in both. Full authenticated D1 mutation integration tests and a real browser sign-in smoke test remain required. The dashboard still requires the existing Firebase Web App public configuration and a browser sign-in smoke test. No production Worker deployment or remote D1 migration was performed. Cloudflare R2 is not activated: the dashboard currently shows no R2 binding, and the subscription checkout requires billing details plus overage authorization. No fabricated billing details or workaround will be used. Customer/contract creation code is implemented in this branch but is not deployed to production; creative upload, campaign lifecycle, scheduled renewal job, and public ad-delivery endpoint remain unimplemented. Do not treat this branch as production functionality.
