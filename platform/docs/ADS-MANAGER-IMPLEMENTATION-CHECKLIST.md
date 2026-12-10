@@ -25,8 +25,8 @@ This checklist tracks real implementation separately from design. An unchecked i
 ## Implementation — do not mark complete until tested
 
 ### Security and tenant boundaries
-- [ ] Define the platform-operator permission model; do not assume account owner is a platform-wide admin.
-- [ ] Scope every customer, contract, creative, campaign and audit query to an authorized account or explicit platform-operator grant.
+- [x] Define a separate `ad_platform_admins` grant table (migration 0008); active grants authorize advertising endpoints only for an explicitly selected active account, independent of account membership. Grants are trusted-DB-admin provisioned and revocable; no browser self-service or automatic owner elevation.
+- [x] Existing resource reads/mutations remain scoped to the explicitly selected account; platform-operator authorization is checked against an active grant and active account before the same account-scoped queries run.
 - [x] Reject missing/invalid tokens through the existing Firebase verifier; require active principal, active membership and `owner`/`admin` role on advertising read and create endpoints.
 - [x] Require explicit `X-SAHROUD-ACCOUNT` and verify membership in that exact account; never trust the header without a D1 membership check.
 - [x] Validate customer ownership by selected account before contract creation; creative/product relationship validation remains pending.
@@ -94,3 +94,10 @@ This checklist tracks real implementation separately from design. An unchecked i
 - [x] Campaign-integrity migration tests cover cross-customer creative rejection and require approver/publisher identity plus timestamps on insert and update; CI result for the latest test commit is pending.\n\n## Current release status
 
 Not production-ready. Four account-scoped read endpoints, authenticated customer and draft-contract creation, and a Persian RTL dashboard with customer/contract forms are committed on `feat/sahroud-ad-manager-ui`. The UI guards against duplicate form submissions, ignores late responses from earlier account/dashboard loads, and clears tenant data when the Firebase session ends. The latest auth-state cleanup regression test passed both push and pull-request CI runs (423 and 424) for commit `c9e861118f4ca611c0b4869be0ab83155320d622`. Full authenticated D1 mutation integration tests and a real browser sign-in smoke test remain required. The dashboard still requires the existing Firebase Web App public configuration and a browser sign-in smoke test. No production Worker deployment or remote D1 migration was performed. Cloudflare R2 is not activated: the dashboard currently shows no R2 binding, and the subscription checkout requires billing details plus overage authorization. No fabricated billing details or workaround will be used. Customer/contract creation code is implemented in this branch but is not deployed to production; creative upload, campaign creation/lifecycle, scheduled renewal job, and public ad-delivery endpoint remain unimplemented. Do not treat this branch as production functionality.
+
+
+### Platform advertising operator (migration 0008)
+- The new `ad_platform_admins` table stores a principal-level active/revoked grant with grantor/time and revocation time.
+- `resolveAdsManagerAccount` permits an active platform operator to administer advertising for an explicitly supplied active account; account owners/admins retain their existing account-only access.
+- The grant is not self-service. Provision only after identity verification through trusted database administration; never infer it from account ownership. This role does not grant access to Family Guard or other product operational data.
+- This is authorization groundwork only: a platform-wide account directory, global review queue and UI controls remain future work.
