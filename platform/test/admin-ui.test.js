@@ -1,0 +1,16 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+test("advertising admin page contains a syntactically valid browser module", async () => {
+  const html = await readFile(new URL("../admin/ads.html", import.meta.url), "utf8");
+  const match = html.match(/<script type="module">([\\s\\S]*?)<\\/script>/i);
+  assert.ok(match, "module script must exist");
+  const browserCode = match[1].replace(/^import .*?;\\s*$/gm, "");
+  assert.doesNotThrow(() => new Function(browserCode));
+  assert.match(html, /SAHROUD Ad Manager/);
+  assert.match(html, /X-SAHROUD-ACCOUNT/);
+  assert.match(html, /\/v1\/ads\/overview/);
+  assert.match(html, /\/v1\/ads\/customers/);
+  assert.match(html, /\/v1\/ads\/contracts/);
+});
