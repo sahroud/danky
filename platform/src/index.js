@@ -333,9 +333,19 @@ async function resolveAdsManagerAccount(env, identity, accountId) {
     throw Object.assign(new Error("account_context_required"), { status: 400 });
   }
   const row = await env.CORE_DB.prepare("SELECT p.id AS principal_id, am.account_id, am.role FROM account_identities ai JOIN principals p ON p.id = ai.principal_id JOIN account_memberships am ON am.principal_id = p.id JOIN accounts a ON a.id = am.account_id WHERE ai.provider = 'firebase' AND ai.provider_subject = ? AND p.status = 'active' AND am.account_id = ? AND am.status = 'active' AND a.status = 'active' LIMIT 1").bind(identity.subject, accountId).first();
+  if (row && ["owner", "admin"].includes(row.role)) {
+    return { principalId: row.principal_id, accountId: row.account_id, role: row.role };
+  }
+
+  // A platform-wide grant is independent of account ownership. It authorizes
+  // advertising operations only, and only against an explicitly selected,
+  // currently active account.
+  const platformAdmin = await env.CORE_DB.prepare("SELECT p.id AS principal_id, a.id AS account_id FROM account_identities ai JOIN principals p ON p.id = ai.principal_id JOIN ad_platform_admins pa ON pa.principal_id = p.id AND pa.status = 'active' JOIN accounts a ON a.id = ? AND a.status = 'active' WHERE ai.provider = 'firebase' AND ai.provider_subject = ? AND p.status = 'active' LIMIT 1").bind(accountId, identity.subject).first();
+  if (platformAdmin) {
+    return { principalId: platformAdmin.principal_id, accountId: platformAdmin.account_id, role: "platform_admin" };
+  }
   if (!row) throw Object.assign(new Error("account_access_denied"), { status: 403 });
-  if (!["owner", "admin"].includes(row.role)) throw Object.assign(new Error("ads_manager_role_required"), { status: 403 });
-  return { principalId: row.principal_id, accountId: row.account_id, role: row.role };
+  throw Object.assign(new Error("ads_manager_role_required"), { status: 403 });
 }
 
 async function requireAdsManager(request, env) {
