@@ -338,3 +338,20 @@ else:
 assert connection.execute(
     "SELECT status, published_at FROM ad_campaigns WHERE id = 'ad-ca1'"
 ).fetchone() == ("rejected", None), "Review rejection must not publish a campaign"
+
+
+# Platform-wide advertising operator grants are explicit and revocable.
+assert "ad_platform_admins" in tables
+platform_admin_columns = {row[1] for row in connection.execute("PRAGMA table_info(ad_platform_admins)")}
+assert {"principal_id", "status", "granted_by", "granted_at", "revoked_at"}.issubset(platform_admin_columns)
+connection.execute(
+    "INSERT INTO ad_platform_admins (principal_id, status, granted_at) VALUES ('p1', 'active', 'now')"
+)
+try:
+    connection.execute(
+        "INSERT INTO ad_platform_admins (principal_id, status, granted_at, revoked_at) VALUES ('p1', 'active', 'now', 'now')"
+    )
+except sqlite3.IntegrityError:
+    pass
+else:
+    raise AssertionError("Active platform admin with revoked_at was accepted")
