@@ -24,7 +24,10 @@ test("central admin portal exposes the advertising manager shortcut", async () =
 test("advertising account picker filters out non-manager roles", async () => {
   const html = await readFile(new URL("../admin/ads.html", import.meta.url), "utf8");
   assert.match(html, /filter\(a=>\["owner","admin"\]\.includes\(a\.role\)\)/);
-  assert.match(html, /هیچ حسابی با نقش مدیر یا مالک/);
+  assert.match(html, /هیچ حسابی با مجوز مدیریت تبلیغات/);
+  assert.match(html, /\/v1\/ads\/platform\/accounts/);
+  assert.match(html, /id="platformAccountsPanel"/);
+  assert.match(html, /مدیر کل تبلیغات/);
 });
 
 test("advertising dashboard exposes customer and draft contract forms wired to POST APIs", async () => {
