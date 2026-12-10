@@ -55,16 +55,17 @@ This checklist tracks real implementation separately from design. An unchecked i
 - [ ] Mobile RTL layout and Persian numeral/date presentation.
 
 ### Quality and release
-- [ ] Unit tests for every authorization and lifecycle rule.
+- [ ] Unit tests for every remaining authorization and lifecycle rule (the account-scoped overview/customer/contract reads now have query-binding coverage).
 - [x] Pure input-validation tests for customer and contract creation.
 - [x] Isolated account authorization tests for owner/admin, member, missing membership, malformed account ID and missing D1.
 - [x] Isolated D1 persistence tests verify account scoping, draft-only contract creation, audit batching, cross-account rejection and duplicate-contract rejection.
-- [ ] Full live-D1 authenticated route integration tests remain required.
-- [ ] Cross-account access tests for every resource type.
+- [x] Account-scoped read-query tests verify the selected account is bound to every overview aggregate and to customer/contract list queries.
+- [ ] Full live-D1 authenticated route integration tests remain required; the new read-query tests use isolated D1 mocks.
+- [ ] Cross-account access tests for every resource type beyond the currently account-scoped customer/contract reads and their ownership validation.
 - [ ] Delivery tests for all/selected scope and date boundaries.
 - [ ] Renewal idempotency tests including repeated scheduled invocation.
 - [ ] R2 upload rejection tests.
-- [x] GitHub Actions run `48476885599` on commit `46a9d2a2309d1c85d6e9c6b23203bf90740141b4` completed successfully; API/auth tests and central D1 migration/schema validation both passed. The preceding code-bearing commit `ef5ad939bdf7408a92d32621eb990186f55c332f` reported 59 tests passed.
+- [x] GitHub Actions run `48478628921` (run 363) on commit `3c08d8281fe609aa0eba4d3557df8f0df71e0946` completed successfully: 61 tests passed, 0 failed; central D1 migration/schema validation passed. The preceding code-bearing commit `ef5ad939bdf7408a92d32621eb990186f55c332f` reported 59 tests passed.
 - [ ] Browser end-to-end test of the dashboard with a real Firebase Web App config.
 - [ ] Verify D1 migration ledger before any production migration.
 - [ ] Deploy Worker and static UI only after tests pass.
@@ -73,4 +74,4 @@ This checklist tracks real implementation separately from design. An unchecked i
 
 ## Current release status
 
-Not production-ready. Three account-scoped read endpoints, authenticated customer and draft-contract creation, and a Persian RTL dashboard with customer/contract forms are committed on `feat/sahroud-ad-manager-ui`. Account-scoped customer and draft-contract creation APIs and Persian dashboard forms have been added with validation and audit events. The dashboard accurately distinguishes enabled customer/contract creation from unfinished creative upload and campaign publishing. The latest confirmed CI run `48476885599` for commit `46a9d2a2309d1c85d6e9c6b23203bf90740141b4` completed successfully, including API/auth tests and D1 schema validation. The migration makes `ad_customers.account_id` mandatory and includes account/time, customer/contract and contract/campaign lookup indexes. Full authenticated D1 mutation integration tests and a real browser sign-in smoke test remain required. The dashboard still requires the existing Firebase Web App public configuration and a browser sign-in smoke test. No production Worker deployment or remote D1 migration was performed. Customer/contract creation code is implemented in this branch but is not deployed to production; R2 binding, creative upload, campaign lifecycle, scheduled renewal job, and public ad-delivery endpoint remain unimplemented. Do not treat this branch as production functionality.
+Not production-ready. Three account-scoped read endpoints, authenticated customer and draft-contract creation, and a Persian RTL dashboard with customer/contract forms are committed on `feat/sahroud-ad-manager-ui`. Account-scoped customer and draft-contract creation APIs and Persian dashboard forms have been added with validation and audit events. The dashboard accurately distinguishes enabled customer/contract creation from unfinished creative upload and campaign publishing. The latest confirmed CI run `48478628921` (run 363) for commit `3c08d8281fe609aa0eba4d3557df8f0df71e0946` completed successfully: 61 tests passed, 0 failed; D1 schema validation passed. The migration makes `ad_customers.account_id` mandatory and includes account/time, customer/contract and contract/campaign lookup indexes. Full authenticated D1 mutation integration tests and a real browser sign-in smoke test remain required. The dashboard still requires the existing Firebase Web App public configuration and a browser sign-in smoke test. No production Worker deployment or remote D1 migration was performed. Customer/contract creation code is implemented in this branch but is not deployed to production; R2 binding, creative upload, campaign lifecycle, scheduled renewal job, and public ad-delivery endpoint remain unimplemented. Do not treat this branch as production functionality.
