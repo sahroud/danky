@@ -7,9 +7,19 @@ Status: partially implemented design specification. The branch now contains acco
 - Campaign scope defaults to `all`; `selected` uses explicit product/page/placement targets.
 - Contract renewal defaults to automatic, but only extends metadata. It must never charge a customer or claim payment succeeded without a configured payment provider and a confirmed provider transaction.
 - Publishing is always a separate manual administrator action. Approval is not publication.
-- Creative binaries belong in the existing Cloudflare R2 account; D1 stores metadata and object keys.
+- Creative binaries belong in the existing Cloudflare R2 account when an approved storage binding is available; D1 stores metadata and object keys.
 - Public delivery returns only currently published, approved, in-window campaigns. Draft, pending, rejected, paused and expired campaigns are never delivered.
 - All timestamps are UTC ISO-8601.
+- R2 subscription activation is currently blocked at Cloudflare's billing-address and overage-authorization checkout. Do not enter fabricated Iranian/foreign billing details, use another person's address, or authorize charges as a workaround.
+
+## Interim storage policy while R2 billing is unavailable
+
+- Keep creative upload and public delivery disabled. Do not store image binaries in D1, browser local storage, Worker memory, or data URLs.
+- For development/demo only, a manager may add a small, approved test image as a normal static asset in the existing GitHub repository and deploy it through the already-established Pages workflow, after checking repository visibility and image licensing/privacy. This is a manual developer/manager process, not customer self-service and not a production upload API.
+- Never put a GitHub personal access token or other write credential in browser JavaScript or a public repository.
+- Do not claim that a GitHub static asset workflow provides secure customer uploads, private storage, automatic expiry/deletion, or scalable campaign asset management.
+- Resume customer-facing upload only after a supported storage provider and its access method, quotas, terms, and billing requirements are verified. Prefer the existing Cloudflare account's R2 if it can be activated legitimately; otherwise evaluate a provider that the account owner can lawfully register and pay for.
+- Campaign publication remains manual and disabled until creative storage, authorization, preview, approval, expiry, and delivery tests pass.
 
 ## Authentication and authorization
 
@@ -66,7 +76,7 @@ The current branch contains migrations `0001_core.sql`, `0002_portfolio_products
 - API routes currently implemented: `GET /v1/ads/overview`, `GET|POST /v1/ads/customers`, and `GET|POST /v1/ads/contracts`.
 - Both POST routes require Firebase bearer authentication, explicit `X-SAHROUD-ACCOUNT`, active account membership and `owner`/`admin` role. Customer and contract data writes are batched with audit records; contract creation is draft-only.
 - The dashboard at `platform/admin/ads.html` supports Firebase Google sign-in, account selection, summary, customer and contract lists, and customer/draft-contract forms. It clears displayed tenant data before account switching, on failed refresh, and on sign-out to avoid stale cross-account information. It still needs Firebase public web-app configuration and a real-browser sign-in test.
-- Latest confirmed CI: run `48478879854` (run 368), commit `96bb32c8575208ffdc33e11b8cbfc91c1ba75e49`, conclusion `success`; 62 tests passed, 0 failed, and central D1 schema validation passed. No production deployment or D1 migration was performed.
+- Latest confirmed CI: run `48479781562` (run 384) and pull-request run `48479788219` (run 385) for commit `9fbaca71d306c7ec47d11e49acfefb45cd3c667d`; both passed API/authentication tests and central D1 migration/constraint validation. No production deployment or D1 migration was performed.
 
 ## Required tests before release
 
