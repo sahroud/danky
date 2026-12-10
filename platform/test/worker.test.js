@@ -392,6 +392,20 @@ test("advertising JSON parser rejects malformed, non-object and oversized bodies
   })), /request_body_too_large/);
 });
 
+test("all advertising read routes require authentication before accessing tenant data", async () => {
+  for (const path of ["/v1/ads/overview", "/v1/ads/customers", "/v1/ads/contracts", "/v1/ads/campaigns"]) {
+    const db = mockDatabase();
+    const response = await worker.fetch(request(path, {
+      headers: { "X-SAHROUD-ACCOUNT": "00000000-0000-4000-8000-000000000001" }
+    }), {
+      FIREBASE_PROJECT_ID: "sahroud-central-test",
+      CORE_DB: db
+    });
+    assert.equal(response.status, 401, path);
+    assert.equal((await response.json()).error, "authentication_required", path);
+  }
+});
+
 test("customer and contract writes require authentication before reading request bodies", async () => {
   for (const path of ["/v1/ads/customers", "/v1/ads/contracts"]) {
     const response = await worker.fetch(request(path, {
