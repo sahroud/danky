@@ -36,3 +36,12 @@ test("advertising dashboard exposes customer and draft contract forms wired to P
   assert.match(html, /قرارداد به‌صورت پیش‌نویس ثبت شد/);
   assert.match(html, /تمدید خودکار قرارداد/);
 });
+
+
+test("advertising dashboard clears tenant data before switching accounts and on sign-out", async () => {
+  const html = await readFile(new URL("../admin/ads.html", import.meta.url), "utf8");
+  assert.match(html, /function clearDashboardData\(\)/);
+  assert.match(html, /activeAccount=e\.target\.value;clearDashboardData\(\)/);
+  assert.match(html, /clearDashboardData\(\);try\{await loadDashboard\(\)\}catch\(err\)\{clearDashboardData\(\)/);
+  assert.match(html, /activeAccount="";clearDashboardData\(\);\$\("dashboard"\)/);
+});
