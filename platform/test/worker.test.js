@@ -607,7 +607,7 @@ test("advertising overview read binds the selected account to every aggregate", 
   const db = scopedReadDatabase({ firstRow: expected });
   assert.deepEqual(await readAdsOverview({ CORE_DB: db }, accountId), expected);
   assert.deepEqual(db.calls[0].values, [accountId, accountId, accountId, accountId]);
-  assert.equal((db.calls[0].sql.match(/account_id = \?/g) || []).length, 1);
+  assert.equal((db.calls[0].sql.match(/account_id = \?/g) || []).length, 4);
   assert.equal((db.calls[0].sql.match(/cu\.account_id = \?/g) || []).length, 3);
 });
 
