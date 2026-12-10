@@ -82,6 +82,7 @@ This checklist tracks real implementation separately from design. An unchecked i
 - [x] UI regression tests verify stale tenant data is cleared on account switch, failed refresh and sign-out, and late responses from older account loads are ignored.
 - [x] UI regression tests verify customer/contract submit buttons are guarded against duplicate submissions and completion UI is scoped to the account that initiated the request.
 - [x] Firebase auth-state regression test verifies tenant dashboard data and the active account are cleared when the session ends; push run 48495979739 (423) and pull-request run 48495984464 (424) passed for commit `c9e861118f4ca611c0b4869be0ab83155320d622`.
+- [x] Worker route tests verify all four advertising read endpoints reject unauthenticated requests; push run 48500466763 (427) and pull-request run 48500476623 (428) passed for commit `b831ca7218989dcb808b353fc043c3bb85581b3b`.
 - [ ] Browser end-to-end test of the dashboard with a real Firebase Web App config.
 - [ ] Verify D1 migration ledger before any production migration.
 - [ ] Deploy Worker and static UI only after tests pass.
