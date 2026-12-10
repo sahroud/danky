@@ -76,6 +76,19 @@ jobs:
                   print(result.stderr)
                   raise SystemExit(f"Inline JavaScript block {index + 1} has a syntax error")
           print(f"Validated {len(scripts)} inline JavaScript block(s).")
+          required = [
+              "const APP_VERSION_LABEL='نسخه ۱.۸.۰';",
+              "document.getElementById('appVersion').textContent=APP_VERSION_LABEL;",
+              "document.getElementById('footerVersion').textContent=APP_VERSION_LABEL;",
+              "نسخه ۱.۸.۰",
+              "initializeDay(today());header();timeline();render();tick();",
+          ]
+          for marker in required:
+              if marker not in source:
+                  raise SystemExit(f"Application regression check failed: missing {marker}")
+          if "۱.۷.۶" in source or "۱.۷.۹" in source:
+              raise SystemExit("A stale report or app version remains in index.html")
+          print("Validated shared header/footer version, report version, and backup-restore settings refresh.")
           PY
           npx cap add android
           python - <<'PY'
