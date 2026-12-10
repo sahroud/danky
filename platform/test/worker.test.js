@@ -486,6 +486,72 @@ test("advertising account authorization rejects member roles and accounts withou
   );
 });
 
+
+test("platform advertising operator grant authorizes a selected active account without membership", async () => {
+  const calls = [];
+  const db = {
+    prepare(sql) {
+      let values = [];
+      return {
+        bind(...args) { values = args; calls.push({ sql, values }); return this; },
+        async first() {
+          if (sql.includes("FROM account_identities ai JOIN principals p JOIN account_memberships")) return null;
+          if (sql.includes("JOIN ad_platform_admins pa")) return {
+            principal_id: "platform-principal",
+            account_id: "00000000-0000-4000-8000-000000000001"
+          };
+          return null;
+        }
+      };
+    }
+  };
+  const actor = await resolveAdsManagerAccount(
+    { CORE_DB: db },
+    { subject: "firebase-platform-user" },
+    "00000000-0000-4000-8000-000000000001"
+  );
+  assert.deepEqual(actor, {
+    principalId: "platform-principal",
+    accountId: "00000000-0000-4000-8000-000000000001",
+    role: "platform_admin"
+  });
+  assert.match(calls[1].sql, /pa\.status = 'active'/);
+  assert.match(calls[1].sql, /a\.id = \? AND a\.status = 'active'/);
+  assert.deepEqual(calls[1].values, [
+    "00000000-0000-4000-8000-000000000001",
+    "firebase-platform-user"
+  ]);
+});
+
+test("revoked platform operator and ordinary account member cannot gain global advertising access", async () => {
+  for (const membership of [
+    { principal_id: "ordinary-principal", account_id: "00000000-0000-4000-8000-000000000001", role: "member" },
+    null
+  ]) {
+    const db = {
+      prepare(sql) {
+        let values = [];
+        return {
+          bind(...args) { values = args; return this; },
+          async first() {
+            if (sql.includes("FROM account_identities ai JOIN principals p JOIN account_memberships")) return membership;
+            if (sql.includes("JOIN ad_platform_admins pa")) return null;
+            return null;
+          }
+        };
+      }
+    };
+    await assert.rejects(
+      resolveAdsManagerAccount(
+        { CORE_DB: db },
+        { subject: "firebase-ordinary-user" },
+        "00000000-0000-4000-8000-000000000001"
+      ),
+      error => error.status === 403 && error.message === (membership ? "ads_manager_role_required" : "account_access_denied")
+    );
+  }
+});
+
 test("advertising account authorization rejects malformed account IDs and missing D1", async () => {
   await assert.rejects(
     resolveAdsManagerAccount({ CORE_DB: adsAuthorizationDatabase(null) }, { subject: "s" }, "not-a-uuid"),
