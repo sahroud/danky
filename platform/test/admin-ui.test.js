@@ -14,3 +14,9 @@ test("advertising admin page contains a syntactically valid browser module", asy
   assert.match(html, /\/v1\/ads\/customers/);
   assert.match(html, /\/v1\/ads\/contracts/);
 });
+
+test("central admin portal exposes the advertising manager shortcut", async () => {
+  const html = await readFile(new URL("../admin/index.html", import.meta.url), "utf8");
+  assert.match(html, /href="ads\.html"/);
+  assert.match(html, /SAHROUD Ad Manager/);
+});
