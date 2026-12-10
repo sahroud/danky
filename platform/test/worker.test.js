@@ -288,9 +288,15 @@ test("ads customer and contract endpoints never allow unauthenticated access", a
   }
 });
 
-test("ads manager endpoints remain read-only in this release", async () => {
-  const response = await worker.fetch(request("/v1/ads/customers", { method: "POST" }), {});
-  assert.equal(response.status, 405);
+test("advertising create routes reject unauthenticated writes", async () => {
+  for (const path of ["/v1/ads/customers", "/v1/ads/contracts"]) {
+    const response = await worker.fetch(request(path, { method: "POST", body: "{}" }), {
+      FIREBASE_PROJECT_ID: "sahroud-central-test",
+      CORE_DB: mockDatabase()
+    });
+    assert.equal(response.status, 401, path);
+    assert.equal((await response.json()).error, "authentication_required", path);
+  }
 });
 
 test("CORS preflight advertises the explicit advertising account header", async () => {
