@@ -43,9 +43,10 @@ This checklist tracks real implementation separately from design. An unchecked i
 - [ ] Provide controlled asset delivery; never expose bucket credentials or raw private object keys.
 
 ### Management UI
-- [ ] Dashboard summary and pending-review queue.
-- [ ] Customer register and customer detail.
-- [ ] Contract editor with start/end date and auto-renew toggle.
+- [x] Read-only Persian RTL dashboard with Google/Firebase sign-in, account selection, summary cards, customer list and contract list (`admin/ads.html`).
+- [ ] Dashboard pending-review action queue.
+- [ ] Customer create/edit form.
+- [ ] Contract create/edit form with start/end date and auto-renew toggle.
 - [ ] Creative upload and preview.
 - [ ] Campaign targeting: All products or selected products.
 - [ ] Explicit approval and separate Publish button.
@@ -58,7 +59,8 @@ This checklist tracks real implementation separately from design. An unchecked i
 - [ ] Delivery tests for all/selected scope and date boundaries.
 - [ ] Renewal idempotency tests including repeated scheduled invocation.
 - [ ] R2 upload rejection tests.
-- [ ] Run test suite and lint/build in CI.
+- [x] Run API/auth tests and D1 schema validation in GitHub Actions on this branch (43 tests passed; schema validation passed).
+- [ ] Browser end-to-end test of the dashboard with a real Firebase Web App config.
 - [ ] Verify D1 migration ledger before any production migration.
 - [ ] Deploy Worker and static UI only after tests pass.
 - [ ] Smoke-test production health, authenticated admin API and public delivery.
@@ -66,4 +68,4 @@ This checklist tracks real implementation separately from design. An unchecked i
 
 ## Current release status
 
-Not production-ready. Three account-scoped, read-only advertising API routes are committed on `feat/sahroud-ad-manager-ui`; they have not been executed against local or production D1 and have not been deployed. Customer/contract writes, R2 binding, live admin UI, scheduled renewal job, and public ad-delivery endpoint remain unimplemented. Do not treat this branch as production functionality.
+Not production-ready. Three account-scoped, read-only API routes and a read-only Persian dashboard are committed on `feat/sahroud-ad-manager-ui`. GitHub Actions passed 43 tests and central D1 schema validation on the latest tested revision. The dashboard still requires the existing Firebase Web App public configuration and a browser sign-in smoke test. No production Worker deployment or remote D1 migration was performed. Customer/contract writes, R2 binding, scheduled renewal job, and public ad-delivery endpoint remain unimplemented. Do not treat this branch as production functionality.
