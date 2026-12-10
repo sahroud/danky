@@ -355,7 +355,7 @@ async function readAdsContracts(env, accountId) {
   return result?.results || [];
 }
 async function readAdsCampaigns(env, accountId) {
-  const result = await env.CORE_DB.prepare("SELECT ca.id, ca.contract_id, ca.creative_id, ca.name, ca.scope, ca.starts_at, ca.ends_at, ca.status, ca.approved_at, ca.published_at, cu.display_name AS customer_name, c.contract_code, cr.title AS creative_title, cr.status AS creative_status FROM ad_campaigns ca JOIN ad_contracts c ON c.id = ca.contract_id JOIN ad_customers cu ON cu.id = c.customer_id JOIN ad_creatives cr ON cr.id = ca.creative_id WHERE cu.account_id = ? ORDER BY ca.created_at DESC LIMIT 200").bind(accountId).all();
+  const result = await env.CORE_DB.prepare("SELECT ca.id, ca.contract_id, ca.creative_id, ca.name, ca.scope, ca.starts_at, ca.ends_at, ca.status, ca.approved_at, ca.published_at, ca.review_reason, cu.display_name AS customer_name, c.contract_code, cr.title AS creative_title, cr.status AS creative_status FROM ad_campaigns ca JOIN ad_contracts c ON c.id = ca.contract_id JOIN ad_customers cu ON cu.id = c.customer_id JOIN ad_creatives cr ON cr.id = ca.creative_id WHERE cu.account_id = ? ORDER BY ca.created_at DESC LIMIT 200").bind(accountId).all();
   return result?.results || [];
 }
 async function adsOverview(request, env) {
@@ -376,6 +376,71 @@ async function adsCampaigns(request, env) {
   const actor = await requireAdsManager(request, env);
   const campaigns = await readAdsCampaigns(env, actor.accountId);
   return json({ campaigns, count: campaigns.length, account_id: actor.accountId });
+}
+
+function validateCampaignReviewInput(body) {
+  const action = cleanText(body.action, 16, "action", true);
+  if (!["approve", "reject"].includes(action)) {
+    throw Object.assign(new Error("invalid_review_action"), { status: 400 });
+  }
+  const reason = cleanText(body.reason, 1000, "reason", action === "reject");
+  return { action, reason };
+}
+
+async function persistCampaignSubmitForReview(env, actor, campaignId) {
+  const now = new Date().toISOString();
+  const eventId = crypto.randomUUID();
+  const results = await env.CORE_DB.batch([
+    env.CORE_DB.prepare("UPDATE ad_campaigns SET status = 'pending_review', review_reason = NULL, updated_at = ? WHERE id = ? AND status = 'draft' AND EXISTS (SELECT 1 FROM ad_contracts c JOIN ad_customers cu ON cu.id = c.customer_id WHERE c.id = ad_campaigns.contract_id AND cu.account_id = ?)")
+      .bind(now, campaignId, actor.accountId),
+    env.CORE_DB.prepare("INSERT INTO ad_audit_events (id, actor_principal_id, campaign_id, event_type, outcome, metadata_json, created_at) SELECT ?, ?, ?, 'campaign.submitted_for_review', 'success', ?, ? WHERE changes() = 1")
+      .bind(eventId, actor.principalId, campaignId, JSON.stringify({ account_id: actor.accountId }), now)
+  ]);
+  if (Number(results?.[0]?.meta?.changes || 0) !== 1) {
+    throw Object.assign(new Error("campaign_not_found_or_not_draft"), { status: 409 });
+  }
+  return { campaign_id: campaignId, status: "pending_review", submitted_at: now };
+}
+
+async function persistCampaignReview(env, actor, campaignId, input) {
+  const now = new Date().toISOString();
+  const eventId = crypto.randomUUID();
+  const isApproval = input.action === "approve";
+  const updateSql = isApproval
+    ? "UPDATE ad_campaigns SET status = 'approved', approved_by = ?, approved_at = ?, review_reason = NULL, updated_at = ? WHERE id = ? AND status = 'pending_review' AND EXISTS (SELECT 1 FROM ad_contracts c JOIN ad_customers cu ON cu.id = c.customer_id WHERE c.id = ad_campaigns.contract_id AND cu.account_id = ?)"
+    : "UPDATE ad_campaigns SET status = 'rejected', review_reason = ?, updated_at = ? WHERE id = ? AND status = 'pending_review' AND EXISTS (SELECT 1 FROM ad_contracts c JOIN ad_customers cu ON cu.id = c.customer_id WHERE c.id = ad_campaigns.contract_id AND cu.account_id = ?)";
+  const updateValues = isApproval
+    ? [actor.principalId, now, now, campaignId, actor.accountId]
+    : [input.reason, now, campaignId, actor.accountId];
+  const eventType = isApproval ? "campaign.approved" : "campaign.rejected";
+  const metadata = { account_id: actor.accountId, reason: isApproval ? null : input.reason };
+  const results = await env.CORE_DB.batch([
+    env.CORE_DB.prepare(updateSql).bind(...updateValues),
+    env.CORE_DB.prepare("INSERT INTO ad_audit_events (id, actor_principal_id, campaign_id, event_type, outcome, metadata_json, created_at) SELECT ?, ?, ?, ?, 'success', ?, ? WHERE changes() = 1")
+      .bind(eventId, actor.principalId, campaignId, eventType, JSON.stringify(metadata), now)
+  ]);
+  if (Number(results?.[0]?.meta?.changes || 0) !== 1) {
+    throw Object.assign(new Error("campaign_not_found_or_not_pending_review"), { status: 409 });
+  }
+  return {
+    campaign_id: campaignId,
+    status: isApproval ? "approved" : "rejected",
+    review_reason: isApproval ? null : input.reason,
+    reviewed_at: now
+  };
+}
+
+async function submitCampaignForReview(request, env, campaignId) {
+  const actor = await requireAdsManager(request, env);
+  const result = await persistCampaignSubmitForReview(env, actor, campaignId);
+  return json({ ...result, account_id: actor.accountId });
+}
+
+async function reviewCampaign(request, env, campaignId) {
+  const actor = await requireAdsManager(request, env);
+  const input = validateCampaignReviewInput(await readAdsJson(request));
+  const result = await persistCampaignReview(env, actor, campaignId, input);
+  return json({ ...result, account_id: actor.accountId });
 }
 
 
@@ -575,6 +640,12 @@ async function handle(request, env = {}) {
     response = await adsContracts(request, env);
   } else if (request.method === "GET" && url.pathname === "/v1/ads/campaigns") {
     response = await adsCampaigns(request, env);
+  } else if (request.method === "POST" && /^\/v1\/ads\/campaigns\/[0-9a-f-]{36}\/submit-review$/i.test(url.pathname)) {
+    const campaignId = url.pathname.split("/")[4];
+    response = await submitCampaignForReview(request, env, campaignId);
+  } else if (request.method === "POST" && /^\/v1\/ads\/campaigns\/[0-9a-f-]{36}\/review$/i.test(url.pathname)) {
+    const campaignId = url.pathname.split("/")[4];
+    response = await reviewCampaign(request, env, campaignId);
   } else if (request.method === "POST" && url.pathname === "/v1/ads/customers") {
     response = await createAdsCustomer(request, env);
   } else if (request.method === "POST" && url.pathname === "/v1/ads/contracts") {
@@ -610,4 +681,4 @@ export default {
   }
 };
 
-export { handle, API_VERSION, databaseHealth, verifyFirebaseIdToken, resolveCentralIdentity, listMyAccounts, requireAdsManager, adsOverview, adsCustomers, adsContracts, readAdsOverview, readAdsCustomers, readAdsContracts, readAdsCampaigns, resolveAdsManagerAccount, readAdsJson, validateCustomerInput, validateContractInput, normalizeContractDate, persistAdsCustomer, persistAdsContract };
+export { handle, API_VERSION, databaseHealth, verifyFirebaseIdToken, resolveCentralIdentity, listMyAccounts, requireAdsManager, adsOverview, adsCustomers, adsContracts, readAdsOverview, readAdsCustomers, readAdsContracts, readAdsCampaigns, resolveAdsManagerAccount, readAdsJson, validateCustomerInput, validateContractInput, normalizeContractDate, persistAdsCustomer, persistAdsContract, validateCampaignReviewInput, persistCampaignSubmitForReview, persistCampaignReview };
