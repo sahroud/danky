@@ -58,7 +58,7 @@ This checklist tracks real implementation separately from design. An unchecked i
 
 ### Management UI
 - [x] Persian RTL dashboard with Google/Firebase sign-in, account selection, summary cards, customer list and contract list (`admin/ads.html`); tenant data is cleared on account switch, failed refresh and sign-out.
-- [ ] Dashboard pending-review action queue and review buttons.
+- [x] Per-account campaign table exposes approve/reject actions for `pending_review` campaigns; rejection requires a reason, approval does not publish, and the dashboard refreshes after review. [ ] Global cross-account pending-review queue remains future work.
 - [x] Customer creation form wired to the account-scoped create API.
 - [x] Draft-contract creation form wired to the account-scoped create API, with start/end date and auto-renew toggle.
 - [x] Ignore late dashboard responses from a previous account/load so stale data cannot overwrite the current tenant view.
@@ -94,6 +94,7 @@ This checklist tracks real implementation separately from design. An unchecked i
 
 - [x] Campaign-integrity migration tests cover cross-customer creative rejection and require approver/publisher identity plus timestamps on insert and update.
 - [x] Platform advertising operator grant tests cover active grant access and denial for ordinary members/revoked or absent grants; push and pull-request CI runs 469/470 passed for commit `23625a37714b5438a05c022fca58919eb052fe9f`.
+- [x] Campaign review UI regression tests cover dynamically-created approve/reject controls, the account-scoped review endpoint, mandatory rejection reason and explicit separation from publication; push CI run 489 passed for commit `b830f4814a627ef440c7092b85f9eadbcebe557f`.
 
 ## Current release status
 
