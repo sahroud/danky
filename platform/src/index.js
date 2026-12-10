@@ -486,7 +486,7 @@ async function persistAdsContract(env, actor, input) {
         .bind(crypto.randomUUID(), actor.principalId, input.customer_id, id, JSON.stringify({ account_id: actor.accountId, initial_status: "draft" }), now)
     ]);
   } catch (error) {
-    if (/UNIQUE constraint failed: ad_contracts\\.contract_code/i.test(String(error?.message || error))) {
+    if (/UNIQUE constraint failed: ad_contracts\.contract_code/i.test(String(error?.message || error))) {
       throw Object.assign(new Error("contract_code_already_exists"), { status: 409 });
     }
     throw error;
