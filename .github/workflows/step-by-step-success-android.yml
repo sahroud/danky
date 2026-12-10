@@ -84,6 +84,8 @@ jobs:
               "نسخه ۱.۸.۰",
               "initializeDay(today());header();timeline();render();tick();",
               "window.addEventListener('sahroud:wake-notification-stop'",
+              "delays=starts.map(r=>r.delayMinutes)",
+              "Number(candidate.duration)||(+$('studyMin').value||45)",
           ]
           for marker in required:
               if marker not in source:
