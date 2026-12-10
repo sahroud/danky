@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { API_VERSION, resolveCentralIdentity, validateCustomerInput, validateContractInput, normalizeContractDate, readAdsJson } from "../src/index.js";
+import worker, { API_VERSION, resolveCentralIdentity, validateCustomerInput, validateContractInput, normalizeContractDate, readAdsJson, resolveAdsManagerAccount } from "../src/index.js";
 
 const request = (path, options = {}) =>
   new Request("https://central.example" + path, options);
@@ -399,4 +399,80 @@ test("customer and contract writes require authentication before reading request
     assert.equal(response.status, 401, path);
     assert.equal((await response.json()).error, "authentication_required", path);
   }
+});
+
+
+function adsAuthorizationDatabase(row) {
+  const calls = [];
+  return {
+    calls,
+    prepare(sql) {
+      let values = [];
+      return {
+        bind(...args) { values = args; calls.push({ sql, values }); return this; },
+        async first() { return row; }
+      };
+    }
+  };
+}
+
+test("advertising account authorization accepts only owner and admin memberships", async () => {
+  for (const role of ["owner", "admin"]) {
+    const db = adsAuthorizationDatabase({
+      principal_id: "principal-1",
+      account_id: "00000000-0000-4000-8000-000000000001",
+      role
+    });
+    const actor = await resolveAdsManagerAccount(
+      { CORE_DB: db },
+      { subject: "firebase-subject-1" },
+      "00000000-0000-4000-8000-000000000001"
+    );
+    assert.deepEqual(actor, {
+      principalId: "principal-1",
+      accountId: "00000000-0000-4000-8000-000000000001",
+      role
+    });
+    assert.deepEqual(db.calls[0].values, [
+      "firebase-subject-1",
+      "00000000-0000-4000-8000-000000000001"
+    ]);
+    assert.match(db.calls[0].sql, /p\.status = 'active'/);
+    assert.match(db.calls[0].sql, /am\.status = 'active'/);
+    assert.match(db.calls[0].sql, /a\.status = 'active'/);
+  }
+});
+
+test("advertising account authorization rejects member roles and accounts without membership", async () => {
+  await assert.rejects(
+    resolveAdsManagerAccount(
+      { CORE_DB: adsAuthorizationDatabase({
+        principal_id: "principal-1",
+        account_id: "00000000-0000-4000-8000-000000000001",
+        role: "member"
+      }) },
+      { subject: "firebase-subject-1" },
+      "00000000-0000-4000-8000-000000000001"
+    ),
+    error => error.status === 403 && error.message === "ads_manager_role_required"
+  );
+  await assert.rejects(
+    resolveAdsManagerAccount(
+      { CORE_DB: adsAuthorizationDatabase(null) },
+      { subject: "firebase-subject-1" },
+      "00000000-0000-4000-8000-000000000001"
+    ),
+    error => error.status === 403 && error.message === "account_access_denied"
+  );
+});
+
+test("advertising account authorization rejects malformed account IDs and missing D1", async () => {
+  await assert.rejects(
+    resolveAdsManagerAccount({ CORE_DB: adsAuthorizationDatabase(null) }, { subject: "s" }, "not-a-uuid"),
+    error => error.status === 400 && error.message === "account_context_required"
+  );
+  await assert.rejects(
+    resolveAdsManagerAccount({}, { subject: "s" }, "00000000-0000-4000-8000-000000000001"),
+    error => error.status === 503 && error.message === "core_database_not_configured"
+  );
 });
