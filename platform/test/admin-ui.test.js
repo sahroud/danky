@@ -77,3 +77,8 @@ test("creative image preview is local-only, validates image type and size, and n
   assert.match(html, /فقط پیش‌نمایش محلی، بدون بارگذاری/);
   assert.doesNotMatch(html, /fetch\([^\n]*creative/i);
 });
+
+test("Firebase auth state changes clear tenant data when the session ends", async () => {
+  const html = await readFile(new URL("../admin/ads.html", import.meta.url), "utf8");
+  assert.match(html, /else\{clearDashboardData\(\);activeAccount="";\$\("dashboard"\)\.classList\.add\("hidden"\);accounts=\[\]\}/);
+});
