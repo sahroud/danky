@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { API_VERSION, resolveCentralIdentity, validateCustomerInput, validateContractInput, normalizeContractDate, readAdsJson, resolveAdsManagerAccount, persistAdsCustomer, persistAdsContract, readAdsOverview, readAdsCustomers, readAdsContracts } from "../src/index.js";
+import worker, { API_VERSION, resolveCentralIdentity, validateCustomerInput, validateContractInput, normalizeContractDate, readAdsJson, resolveAdsManagerAccount, persistAdsCustomer, persistAdsContract, readAdsOverview, readAdsCustomers, readAdsContracts, readAdsCampaigns } from "../src/index.js";
 
 const request = (path, options = {}) =>
   new Request("https://central.example" + path, options);
@@ -635,4 +635,16 @@ test("advertising customer and contract reads are constrained to the selected ac
   assert.match(customerDb.calls[0].sql, /FROM ad_customers WHERE account_id = \?/);
   assert.deepEqual(contractDb.calls[0].values, [accountId]);
   assert.match(contractDb.calls[0].sql, /JOIN ad_customers cu ON cu\.id = c\.customer_id WHERE cu\.account_id = \?/);
+});
+
+
+test("advertising campaign read is constrained to the selected account", async () => {
+  const accountId = "account-C";
+  const campaignRows = [{ id: "campaign-C", name: "Campaign C", status: "pending_review" }];
+  const db = scopedReadDatabase({ rows: campaignRows });
+  assert.deepEqual(await readAdsCampaigns({ CORE_DB: db }, accountId), campaignRows);
+  assert.deepEqual(db.calls[0].values, [accountId]);
+  assert.match(db.calls[0].sql, /FROM ad_campaigns ca/);
+  assert.match(db.calls[0].sql, /JOIN ad_customers cu ON cu\.id = c\.customer_id/);
+  assert.match(db.calls[0].sql, /WHERE cu\.account_id = \?/);
 });
