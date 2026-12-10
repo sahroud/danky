@@ -393,7 +393,7 @@ test("advertising JSON parser rejects malformed, non-object and oversized bodies
 });
 
 test("all advertising read routes require authentication before accessing tenant data", async () => {
-  for (const path of ["/v1/ads/overview", "/v1/ads/customers", "/v1/ads/contracts", "/v1/ads/campaigns"]) {
+  for (const path of ["/v1/ads/overview", "/v1/ads/customers", "/v1/ads/contracts", "/v1/ads/campaigns", "/v1/ads/platform/accounts"]) {
     const db = mockDatabase();
     const response = await worker.fetch(request(path, {
       headers: { "X-SAHROUD-ACCOUNT": "00000000-0000-4000-8000-000000000001" }
