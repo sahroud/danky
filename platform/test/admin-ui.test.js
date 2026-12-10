@@ -45,3 +45,14 @@ test("advertising dashboard clears tenant data before switching accounts and on 
   assert.match(html, /clearDashboardData\(\);try\{await loadDashboard\(\)\}catch\(err\)\{clearDashboardData\(\)/);
   assert.match(html, /activeAccount="";clearDashboardData\(\);\$\("dashboard"\)/);
 });
+
+
+test("advertising dashboard ignores stale responses after a newer account load starts", async () => {
+  const html = await readFile(new URL("../admin/ads.html", import.meta.url), "utf8");
+  assert.match(html, /dashboardLoadId=0/);
+  assert.match(html, /const requestAccount=activeAccount;const requestUser=currentUser;const token=await requestUser\.getIdToken\(\)/);
+  assert.match(html, /const requestId=\+\+dashboardLoadId;const requestAccount=activeAccount/);
+  assert.match(html, /if\(requestId!==dashboardLoadId\|\|requestAccount!==activeAccount\)return/);
+  assert.match(html, /if\(requestId===dashboardLoadId&&requestAccount===activeAccount\)showStatus/);
+  assert.match(html, /function clearDashboardData\(\)\{dashboardLoadId\+\+/);
+});
