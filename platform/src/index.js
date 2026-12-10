@@ -342,20 +342,31 @@ async function requireAdsManager(request, env) {
   const identity = await verifyFirebaseIdToken(bearerToken(request), env);
   return resolveAdsManagerAccount(env, identity, request.headers.get("X-SAHROUD-ACCOUNT"));
 }
+async function readAdsOverview(env, accountId) {
+  const row = await env.CORE_DB.prepare("SELECT (SELECT COUNT(*) FROM ad_customers WHERE account_id = ?) AS customers, (SELECT COUNT(*) FROM ad_contracts c JOIN ad_customers cu ON cu.id = c.customer_id WHERE cu.account_id = ? AND c.status = 'active') AS active_contracts, (SELECT COUNT(*) FROM ad_campaigns ca JOIN ad_contracts c ON c.id = ca.contract_id JOIN ad_customers cu ON cu.id = c.customer_id WHERE cu.account_id = ? AND ca.status = 'pending_review') AS pending_review, (SELECT COUNT(*) FROM ad_campaigns ca JOIN ad_contracts c ON c.id = ca.contract_id JOIN ad_customers cu ON cu.id = c.customer_id WHERE cu.account_id = ? AND ca.status = 'published') AS published_campaigns").bind(accountId, accountId, accountId, accountId).first();
+  return row || {};
+}
+async function readAdsCustomers(env, accountId) {
+  const result = await env.CORE_DB.prepare("SELECT id, display_name, contact_name, email, phone, status, created_at, updated_at FROM ad_customers WHERE account_id = ? ORDER BY created_at DESC LIMIT 200").bind(accountId).all();
+  return result?.results || [];
+}
+async function readAdsContracts(env, accountId) {
+  const result = await env.CORE_DB.prepare("SELECT c.id, c.customer_id, cu.display_name AS customer_name, c.contract_code, c.starts_at, c.ends_at, c.price_minor, c.currency, c.renewal_mode, c.renewal_period_days, c.auto_renew_enabled, c.next_renewal_at, c.status, c.notes FROM ad_contracts c JOIN ad_customers cu ON cu.id = c.customer_id WHERE cu.account_id = ? ORDER BY c.ends_at DESC LIMIT 200").bind(accountId).all();
+  return result?.results || [];
+}
 async function adsOverview(request, env) {
   const actor = await requireAdsManager(request, env);
-  const row = await env.CORE_DB.prepare("SELECT (SELECT COUNT(*) FROM ad_customers WHERE account_id = ?) AS customers, (SELECT COUNT(*) FROM ad_contracts c JOIN ad_customers cu ON cu.id = c.customer_id WHERE cu.account_id = ? AND c.status = 'active') AS active_contracts, (SELECT COUNT(*) FROM ad_campaigns ca JOIN ad_contracts c ON c.id = ca.contract_id JOIN ad_customers cu ON cu.id = c.customer_id WHERE cu.account_id = ? AND ca.status = 'pending_review') AS pending_review, (SELECT COUNT(*) FROM ad_campaigns ca JOIN ad_contracts c ON c.id = ca.contract_id JOIN ad_customers cu ON cu.id = c.customer_id WHERE cu.account_id = ? AND ca.status = 'published') AS published_campaigns").bind(actor.accountId, actor.accountId, actor.accountId, actor.accountId).first();
-  return json({ overview: row || {}, account_id: actor.accountId, api_version: API_VERSION });
+  return json({ overview: await readAdsOverview(env, actor.accountId), account_id: actor.accountId, api_version: API_VERSION });
 }
 async function adsCustomers(request, env) {
   const actor = await requireAdsManager(request, env);
-  const result = await env.CORE_DB.prepare("SELECT id, display_name, contact_name, email, phone, status, created_at, updated_at FROM ad_customers WHERE account_id = ? ORDER BY created_at DESC LIMIT 200").bind(actor.accountId).all();
-  return json({ customers: result?.results || [], count: result?.results?.length || 0, account_id: actor.accountId });
+  const customers = await readAdsCustomers(env, actor.accountId);
+  return json({ customers, count: customers.length, account_id: actor.accountId });
 }
 async function adsContracts(request, env) {
   const actor = await requireAdsManager(request, env);
-  const result = await env.CORE_DB.prepare("SELECT c.id, c.customer_id, cu.display_name AS customer_name, c.contract_code, c.starts_at, c.ends_at, c.price_minor, c.currency, c.renewal_mode, c.renewal_period_days, c.auto_renew_enabled, c.next_renewal_at, c.status, c.notes FROM ad_contracts c JOIN ad_customers cu ON cu.id = c.customer_id WHERE cu.account_id = ? ORDER BY c.ends_at DESC LIMIT 200").bind(actor.accountId).all();
-  return json({ contracts: result?.results || [], count: result?.results?.length || 0, account_id: actor.accountId });
+  const contracts = await readAdsContracts(env, actor.accountId);
+  return json({ contracts, count: contracts.length, account_id: actor.accountId });
 }
 
 
@@ -588,4 +599,4 @@ export default {
   }
 };
 
-export { handle, API_VERSION, databaseHealth, verifyFirebaseIdToken, resolveCentralIdentity, listMyAccounts, requireAdsManager, adsOverview, adsCustomers, adsContracts, resolveAdsManagerAccount, readAdsJson, validateCustomerInput, validateContractInput, normalizeContractDate, persistAdsCustomer, persistAdsContract };
+export { handle, API_VERSION, databaseHealth, verifyFirebaseIdToken, resolveCentralIdentity, listMyAccounts, requireAdsManager, adsOverview, adsCustomers, adsContracts, readAdsOverview, readAdsCustomers, readAdsContracts, resolveAdsManagerAccount, readAdsJson, validateCustomerInput, validateContractInput, normalizeContractDate, persistAdsCustomer, persistAdsContract };
