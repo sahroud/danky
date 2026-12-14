@@ -699,7 +699,7 @@ jobs:
           grep -aR -q 'ir/sahroud/gambegam/MainActivity' "$DEX_DIR" || (echo "::error::Custom Kotlin MainActivity is not compiled into APK DEX files"; exit 1)
           echo "Verified native custom plugin classes and Kotlin launcher are present in the signed APK."
           BADGING="$("$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt" dump badging dist/Gam-be-Gam-ta-Movafaghiat-v1.8.2.apk)"
-          echo "$BADGING" | grep -F "package: name='ir.sahroud.gambegam' versionCode='40' versionName='1.8.2'"
+          echo "$BADGING" | grep -F "package: name='ir.sahroud.gambegam' versionCode='41' versionName='1.8.2'"
           unzip -p dist/Gam-be-Gam-ta-Movafaghiat-v1.8.2.apk assets/public/index.html > /tmp/gambegam-apk-index.html
           python - <<'PY'
           from pathlib import Path
