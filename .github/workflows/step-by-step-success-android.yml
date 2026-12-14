@@ -1,5 +1,5 @@
 name: Build SAHROUD Gam-be-Gam Android APK
-# Final 1.8.1 source includes PDF rendering checks, backup restore refresh, and wake action fix.
+# Final 1.8.2 source includes PDF rendering checks, backup restore refresh, and wake action fix.
 
 on:
   workflow_dispatch:
@@ -78,10 +78,10 @@ jobs:
                   raise SystemExit(f"Inline JavaScript block {index + 1} has a syntax error")
           print(f"Validated {len(scripts)} inline JavaScript block(s).")
           required = [
-              "const APP_VERSION_LABEL='نسخه ۱.۸.۱';",
+              "const APP_VERSION_LABEL='نسخه ۱.۸.۲';",
               "document.getElementById('appVersion').textContent=APP_VERSION_LABEL;",
               "document.getElementById('footerVersion').textContent=APP_VERSION_LABEL;",
-              "نسخه ۱.۸.۱",
+              "نسخه ۱.۸.۲",
               "initializeDay(today());header();timeline();render();tick();",
               "window.addEventListener('sahroud:wake-notification-stop'",
               "delays=starts.map(r=>r.delayMinutes)",
@@ -425,6 +425,9 @@ jobs:
                       web.settings.loadsImagesAutomatically = true
                       web.settings.domStorageEnabled = true
                       web.setBackgroundColor(Color.WHITE)
+                      // WebView's hardware-accelerated surface may render blank when drawn into
+                      // an off-screen Bitmap. Force software rendering for deterministic PDF capture.
+                      web.setLayerType(View.LAYER_TYPE_SOFTWARE, null)
                       web.visibility = View.VISIBLE
                       web.isFocusable = false
                       web.isFocusableInTouchMode = false
@@ -640,8 +643,8 @@ jobs:
           p=Path("android/app/build.gradle")
           s=p.read_text(encoding="utf-8")
           import re
-          s,n=re.subn(r'versionCode\s+\d+', 'versionCode 40', s, count=1)
-          s2,n2=re.subn(r"versionName\s+['\"][^'\"]+['\"]", 'versionName "1.8.1"', s, count=1)
+          s,n=re.subn(r'versionCode\s+\d+', 'versionCode 41', s, count=1)
+          s2,n2=re.subn(r"versionName\s+['\"][^'\"]+['\"]", 'versionName "1.8.2"', s, count=1)
           if n==0 or n2==0:
               raise SystemExit("Could not safely update Android versionCode/versionName")
           p.write_text(s2,encoding="utf-8")
@@ -679,25 +682,25 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon clean assembleRelease
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/Gam-be-Gam-ta-Movafaghiat-v1.8.1.apk
-          cp ../../index.html dist/To-SAHROUD-Step-by-Step-to-Success-v1.8.1.html
+          cp app/build/outputs/apk/release/app-release.apk dist/Gam-be-Gam-ta-Movafaghiat-v1.8.2.apk
+          cp ../../index.html dist/To-SAHROUD-Step-by-Step-to-Success-v1.8.2.html
 
       - name: Verify APK package and signature
         working-directory: step-by-step-success-preview/android/android
         shell: bash
         run: |
           BUILD_TOOLS="$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)"
-          "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --verbose dist/Gam-be-Gam-ta-Movafaghiat-v1.8.1.apk
+          "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --verbose dist/Gam-be-Gam-ta-Movafaghiat-v1.8.2.apk
           DEX_DIR="$(mktemp -d)"
-          unzip -q dist/Gam-be-Gam-ta-Movafaghiat-v1.8.1.apk 'classes*.dex' -d "$DEX_DIR"
+          unzip -q dist/Gam-be-Gam-ta-Movafaghiat-v1.8.2.apk 'classes*.dex' -d "$DEX_DIR"
           grep -aR -q 'ReportPdfPlugin' "$DEX_DIR" || (echo "::error::ReportPdfPlugin is not compiled into APK DEX files"; exit 1)
           grep -aR -q 'savePdf' "$DEX_DIR" || (echo "::error::ReportPdfPlugin.savePdf is not compiled into APK DEX files"; exit 1)
           grep -aR -q 'AlarmSoundPickerPlugin' "$DEX_DIR" || (echo "::error::AlarmSoundPickerPlugin is not compiled into APK DEX files"; exit 1)
           grep -aR -q 'ir/sahroud/gambegam/MainActivity' "$DEX_DIR" || (echo "::error::Custom Kotlin MainActivity is not compiled into APK DEX files"; exit 1)
           echo "Verified native custom plugin classes and Kotlin launcher are present in the signed APK."
-          BADGING="$("$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt" dump badging dist/Gam-be-Gam-ta-Movafaghiat-v1.8.1.apk)"
-          echo "$BADGING" | grep -F "package: name='ir.sahroud.gambegam' versionCode='40' versionName='1.8.1'"
-          unzip -p dist/Gam-be-Gam-ta-Movafaghiat-v1.8.1.apk assets/public/index.html > /tmp/gambegam-apk-index.html
+          BADGING="$("$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt" dump badging dist/Gam-be-Gam-ta-Movafaghiat-v1.8.2.apk)"
+          echo "$BADGING" | grep -F "package: name='ir.sahroud.gambegam' versionCode='40' versionName='1.8.2'"
+          unzip -p dist/Gam-be-Gam-ta-Movafaghiat-v1.8.2.apk assets/public/index.html > /tmp/gambegam-apk-index.html
           python - <<'PY'
           from pathlib import Path
           source = Path("../../index.html").read_text(encoding="utf-8")
@@ -709,17 +712,17 @@ jobs:
               source = source.replace(marker, bridge + marker, 1)
           Path("/tmp/gambegam-expected-android-index.html").write_text(source, encoding="utf-8")
           PY
-          cmp -s /tmp/gambegam-expected-android-index.html /tmp/gambegam-apk-index.html || (echo "::error::APK HTML does not match the exact 1.8.1 source plus required Android bridge"; exit 1)
-          grep -F 'id="appVersion">نسخه ۱.۸.۱' /tmp/gambegam-apk-index.html
+          cmp -s /tmp/gambegam-expected-android-index.html /tmp/gambegam-apk-index.html || (echo "::error::APK HTML does not match the exact 1.8.2 source plus required Android bridge"; exit 1)
+          grep -F 'id="appVersion">نسخه ۱.۸.۲' /tmp/gambegam-apk-index.html
           grep -F 'function reportNotice(message,isError=false)' /tmp/gambegam-apk-index.html
           grep -F 'ReportPdf' ../www/android-bridge.bundle.js
-          grep -F "appVersion:'1.8.1'" /tmp/gambegam-apk-index.html
+          grep -F "appVersion:'1.8.2'" /tmp/gambegam-apk-index.html
           if grep -F "appVersion:'1.6.4'" /tmp/gambegam-apk-index.html; then echo 'Old embedded app version found'; exit 1; fi
 
       - name: Upload signed APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: To-SAHROUD-Step-by-Step-to-Success-v1.8.1-APK-and-HTML
+          name: To-SAHROUD-Step-by-Step-to-Success-v1.8.2-APK-and-HTML
           path: step-by-step-success-preview/android/android/dist/*
           if-no-files-found: error
           retention-days: 30
@@ -727,13 +730,13 @@ jobs:
       - name: Publish signed APK release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: to-sahroud-step-by-step-to-success-v1.8.1
-          name: To SAHROUD Step by Step to Success — Version 1.8.1
+          tag_name: to-sahroud-step-by-step-to-success-v1.8.2
+          name: To SAHROUD Step by Step to Success — Version 1.8.2
           body: |
-            نسخه ۱.۸.۱ بر پایه فایل HTML هم‌نسخه و با شناسه بسته و کلید امضای ثابت SAHROUD ساخته شده است. فایل HTML دقیق همین انتشار نیز همراه APK ارائه شده است.
+            نسخه ۱.۸.۲ بر پایه فایل HTML هم‌نسخه و با شناسه بسته و کلید امضای ثابت SAHROUD ساخته شده است. فایل HTML دقیق همین انتشار نیز همراه APK ارائه شده است.
             قبل از انتشار عمومی، نصب به‌روزرسانی روی نسخه قبلی و عملکرد اعلان‌ها باید روی دستگاه واقعی آزمایش شود.
           files: |
-            step-by-step-success-preview/android/android/dist/Gam-be-Gam-ta-Movafaghiat-v1.8.1.apk
-            step-by-step-success-preview/android/android/dist/To-SAHROUD-Step-by-Step-to-Success-v1.8.1.html
+            step-by-step-success-preview/android/android/dist/Gam-be-Gam-ta-Movafaghiat-v1.8.2.apk
+            step-by-step-success-preview/android/android/dist/To-SAHROUD-Step-by-Step-to-Success-v1.8.2.html
           fail_on_unmatched_files: true
           make_latest: true
